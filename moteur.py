@@ -87,7 +87,7 @@ def arrondir_points_ffb(points_attaque, points_defense, der_attaque):
     return att_arrondi, def_arrondi
 
 
-def decompte(contrat, points_cartes, plis, belote, regles):
+def decompte(contrat, points_cartes, plis, belote, regles, der_equipe=None):
     attaque = contrat["joueur"] % 2
     defense = 1 - attaque
     multi = [1, regles["multi_coinche"], regles["multi_surcoinche"]][contrat["coinche"]]
@@ -124,8 +124,14 @@ def decompte(contrat, points_cartes, plis, belote, regles):
     # MODE 2 : BARÈME OFFICIEL FFB ("Points faits arrondis + Contrat")
     else:
         # En FFB, le der décide de l'arrondi en cas de 5
-        # Le dernier pli détermine qui a fait le 10 de der
-        der_attaque = (plis[attaque] > 0 and capot_realise) or (points_cartes[attaque] % 10 in (2, 7) if regles.get("dix_de_der") == 10 else True)
+        if der_equipe is not None:
+            der_attaque = der_equipe == attaque
+        else:
+            # Compatibilité avec les anciens appels sans équipe du dernier pli.
+            der_attaque = (plis[attaque] > 0 and capot_realise) or (
+                points_cartes[attaque] % 10 in (2, 7)
+                if regles.get("dix_de_der") == 10 else True
+            )
         
         # Arrondi officiel FFB à la dizaine (somme = 160)
         pts_att_arrondi, pts_def_arrondi = arrondir_points_ffb(points_cartes[attaque], points_cartes[defense], der_attaque)

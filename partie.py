@@ -72,10 +72,11 @@ def phase_annonces(mains, donneur, joueurs, regles, afficher=False):
 
 
 
-def jouer_manche(mains, contrat, premier, joueurs, regles, afficher=False):
+def _jouer_manche_avec_der(mains, contrat, premier, joueurs, regles, afficher=False):
     atout = contrat["atout"]
     points_eq = [0, 0]
     plis_eq = [0, 0]
+    der_equipe = None
     historique = []   # toutes les cartes jouées depuis le début : (joueur, carte)
 
     for numero in range(1, 9):
@@ -97,13 +98,20 @@ def jouer_manche(mains, contrat, premier, joueurs, regles, afficher=False):
         points_eq[equipe] += sum(points(c, atout) for (_, c) in pli)
         if numero == 8:
             points_eq[equipe] += regles["dix_de_der"]
+            der_equipe = equipe
 
         if afficher:
             print(f"  Pli {numero} : " + "  ".join(f"J{jj}:{r}{c}" for (jj, (r, c)) in pli) + f"  -> J{gagnant}")
         premier = gagnant
 
-    return points_eq, plis_eq
+    return points_eq, plis_eq, der_equipe
 
+
+def jouer_manche(mains, contrat, premier, joueurs, regles, afficher=False):
+    points_eq, plis_eq, _ = _jouer_manche_avec_der(
+        mains, contrat, premier, joueurs, regles, afficher
+    )
+    return points_eq, plis_eq
 
 
 def jouer_donne(donneur, joueurs, regles, afficher=False, mains=None):
@@ -124,8 +132,12 @@ def jouer_donne(donneur, joueurs, regles, afficher=False, mains=None):
         return None
 
     belote = equipe_belote(mains, contrat["atout"])
-    points_eq, plis_eq = jouer_manche(mains, contrat, (donneur + 1) % 4, joueurs, regles, afficher)
-    scores, reussi = decompte(contrat, points_eq, plis_eq, belote, regles)
+    points_eq, plis_eq, der_equipe = _jouer_manche_avec_der(
+        mains, contrat, (donneur + 1) % 4, joueurs, regles, afficher
+    )
+    scores, reussi = decompte(
+        contrat, points_eq, plis_eq, belote, regles, der_equipe=der_equipe
+    )
 
     if afficher:
         print(f"  Points faits : {points_eq}  plis : {plis_eq}  -> {'RÉUSSI' if reussi else 'CHUTÉ'}, marque {scores}\n")
