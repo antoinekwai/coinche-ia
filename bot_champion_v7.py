@@ -150,6 +150,32 @@ class BotChampionV7(BotMCIAv6):
             classic_candidates = _classic_lead_candidates(
                 main, jouables, contrat, joueur, self.encheres or []
             )
+            trump = contrat["atout"]
+            declarer = int(contrat["joueur"])
+            partner = (declarer + 2) % 4
+            small_trumps_only = (
+                joueur == partner
+                and ("V", trump) not in main
+                and ("9", trump) not in main
+                and any(
+                    card[1] == trump and card[0] not in ("V", "9")
+                    for card in classic_candidates
+                )
+            )
+            defender_with_long_trumps_and_ace = (
+                joueur % 2 != declarer % 2
+                and joueur != partner
+                and contrat.get("coinche", 0) == 0
+                and sum(card[1] == trump for card in main) >= 3
+                and any(
+                    card[0] == "A" and card[1] != trump
+                    for card in classic_candidates
+                )
+            )
+            if small_trumps_only and contrat["valeur"] < 90:
+                classic_candidates = []
+            if defender_with_long_trumps_and_ace:
+                classic_candidates = []
             if not classic_candidates:
                 return ai_choice
 
