@@ -1,6 +1,6 @@
 """
 rapport_s1.py
-Section 1 : En bref et résultats phares (Version 2.1 actualisée — Novembre 2026)
+Section 1 : En bref et résultats phares (Version 2.2 — Décembre 2026)
 """
 from docx.shared import Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -26,7 +26,7 @@ def page_titre(doc):
     for _ in range(8):
         doc.add_paragraph()
     ligne("Kwai", 14, gras=True)
-    ligne("Synthèse à l'attention des joueurs de coinche — Version 2.1", 11)
+    ligne("Synthèse à l'attention des joueurs de coinche — Version 2.2", 11)
     doc.add_page_break()
 
 
@@ -39,11 +39,11 @@ def section_en_bref(doc):
                "Ces enseignements couvrent à la fois le barème standard « contrat sec » et le barème officiel FFB.")
 
     titre(doc, "Le résultat phare", 2)
-    encadre(doc, "🏆 **Bilan Global** : L'ensemble complet du **Système Recommandé** (ouvertures v2 universelles, "
-            "réponse prudente avec 0 atout, marge de combat 20-30, coinche stricte sur les atouts) combiné au "
-            "**moteur de jeu hybride champion (Bot-MC-IA v6.1 avec mémoire du score)** rapporte **+25 à +30 points par donne** "
-            "face à un système classique de joueur expérimenté, soit un avantage net de **+250 à +300 points par partie de 1 000 points** "
-            "(mesuré sur des séries appariées certifiées de plusieurs milliers de donnes).")
+    encadre(doc, "🏆 **Nouveau champion officiel — BotChampionV7** : contre Bot-MC-IA v6.1, "
+            "la certification sur **500 donnes miroir (1 000 manches)** mesure **+6,40 ± 5,25 points "
+            "de marque nette par donne**, **+23,91 ± 22,87** sur les contrats coinchés et "
+            "**+3,21 ± 1,74 points faits**. Les points faits moyens sont de 82,60 contre 79,40 "
+            "hors belote, et de 85,03 contre 81,82 avec belote.")
 
     titre(doc, "Les découvertes principales", 2)
     puces(doc, [
@@ -58,14 +58,17 @@ def section_en_bref(doc):
         "**La déduction légale de la Belote** : dès que le partenaire annonce Belote, la défense adverse est certifiée purgée avec 1 à 2 plis d'avance, libérant les As maîtres sans craindre de coupe.",
         "**La gestion du score en Match Play (Équation de Bellman)** : à 920 points, on plafonne toujours à 80 pour clore le match sans risque. À 950 en FFB, on passe systématiquement (le gain est assuré par les points de défense). En grand retard, la coinche All-in devient mathématiquement obligatoire.",
         "**La convention déterministe As-10** : en attaque sur pli garanti, défausser impérativement la plus haute d'une séquence maîtresse (l'As depuis As-10) supprime le 50/50 erratique et informe le preneur avec certitude.",
-        "**Le mythe de la purge aveugle au Pli 2** : forcer systématiquement la purge au 2e pli détruit le score (-53 pts de marque). Le réseau ne purge qu'à ~40-60 % selon les donnes, ce qui s'avère statistiquement optimal."
+        "**Le mythe de la purge aveugle au Pli 2** : forcer systématiquement la purge au 2e pli détruit le score (-53 pts de marque). Le réseau ne purge qu'à ~40-60 % selon les donnes, ce qui s'avère statistiquement optimal.",
+        "**Le saut V7** : un solveur exact C++17 à bitboards accélère la résolution ×654 à 6 plis ; le Détective Hybride v4 atteint 77,6 % sur le Valet d'atout au Pli 3.",
+        "**La doctrine de l'entame au Pli 1** : les recommandations varient avec la tenue d'atouts, le contrat et la coinche ; les cartes comparées sont sélectionnées a priori.",
+        "**La singlette n'est pas une règle générale** : elle pénalise souvent les contrats 80–110, mais devient rentable à 120–130 (+6,50 ± 5,87 pts)."
     ])
 
     titre(doc, "Ce que rapportent les améliorations", 2)
     tableau(doc,
-        ["Amélioration testée", "Gain par donne", "Ordre de grandeur par partie de 1000 pts"],
+        ["Amélioration testée", "Gain par donne", "Autre mesure"],
         [
-            ["BILAN GLOBAL : Système Recommandé + Jeu v6.1 complet", "+25 à +30 pts", "≈ +280 points"],
+            ["BotChampionV7 vs Bot-MC-IA v6.1 (500 donnes miroir)", "+6,40 ± 5,25 pts nets", "+23,91 ± 22,87 pts coinchés"],
             ["Mémoire du score cumulé dans le simulateur (bilan_passe)", "+30,2 ± 28,2 pts", "≈ +300 points"],
             ["Architecture hybride v6.1 (Plis 1-3 IA, 4-8 MC 40s)", "+26,4 pts", "≈ +260 points"],
             ["Coinche basée sur la force des atouts (seuil 4)", "+8,7 ± 1,2 pts", "≈ +100 points"],

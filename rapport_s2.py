@@ -1,6 +1,6 @@
 """
 rapport_s2.py
-Section 2 : Méthode et description des moteurs (Version 2.0 actualisée)
+Section 2 : Méthode et description des moteurs (Version 2.2)
 """
 from rapport_outils import titre, paragraphe, puces, tableau
 
@@ -28,7 +28,8 @@ def section_methode(doc):
             ["MC-Enchères", "Adversaire étalon officiel des benchmarks. Annonce selon le Système v2 et joue en simulation Monte-Carlo classique (20 donnes imaginées dès le Pli 1)."],
             ["IA Réseau V1 / V2", "Réseau de neurones profond (324 entrées avec descripteurs experts). Évalue chaque coup en 11 millisecondes sans calcul d'arbre. Très fort à l'entame, mais limité sur les fins de manche complexes."],
             ["Bot-MC-IA v3 (Champion historique)", "Monte-Carlo combiné au Détective v3 (rejeu des enchères pour éliminer les mains impossibles). Domine l'IA pure de +12 pts de marque."],
-            ["Bot-MC-IA v6 (Champion officiel)", "Architecture hybride à deux étages : Plis 1 à 3 joués par le réseau V2 d'élite (instantané, zéro bruit d'échantillonnage, respect des entames), puis Plis 4 à 8 résolus par Monte-Carlo 40 simulations avec Détective v3. Record du projet : 83,0 pts faits/donne en 1,5 seconde."],
+            ["Bot-MC-IA v6.1 (Champion historique)", "Architecture hybride à deux étages : Plis 1 à 3 joués par le réseau V2 d'élite (instantané, zéro bruit d'échantillonnage, respect des entames), puis Plis 4 à 8 résolus par Monte-Carlo 40 simulations avec Détective v3. Record historique du projet : 83,0 pts faits/donne en 1,5 seconde."],
+            ["BotChampionV7 (Nouveau champion officiel)", "Architecture à trois étages : Pli 1, Pli1Pro avec garde-fou Classique +8 ; Pli 2, V4 à cartes fermées ; Plis 3 à 8, Détective Hybride v4 et Solveur Exact C++17 Bitboard."],
             ["Oracle exact (Plafond absolu)", "Solveur mathématique parfait minimax rétrograde à cartes ouvertes dès le Pli 2. Calcule le plafond indépassable de chaque donne (l'équivalent de Stockfish aux échecs)."]
         ]
     )

@@ -1,6 +1,6 @@
 """
 rapport_annexe.py
-Annexe : Fiche mémo pour la table (Version 2.1 actualisée)
+Annexe : Fiche mémo pour la table (Version 2.2)
 """
 from rapport_outils import titre, paragraphe, tableau, encadre
 
@@ -25,11 +25,11 @@ def annexe_fiche(doc):
 
     titre(doc, "Les réponses du partenaire", 2)
     tableau(doc, ["Ouverture du partenaire", "Je remonte de…"], [
-        ["80", "+10 pour le V, +10 pour le 9 ; +10 par As si j'ai 2 atouts ou plus, +10 pour 2 As si j'en ai 1. En FFB : Passe strict si 0 atout !"],
-        ["90", "2 atouts ou plus : +10 par As ; 1 atout : +10 pour 2 As. 0 atout : Passe."],
+        ["80 ou 90", "+10 pour le V, +10 pour le 9. Par As extérieur : +10 par As si >= 2 atouts ; +10 pour 2 As (et +20 pour 3 As) si 1 atout ; il faut 3 As pour +10 si 0 atout (2 As = Passe !)."],
         ["100, 110, 120", "+10 par As extérieur"],
         ["130 et plus", "Je passe systématiquement"],
     ], largeurs=[5.5, 12.5])
+
 
     # SAUT DE PAGE PROPRE POUR AVOIR LE TABLEAU TACTIQUE COMPLET SUR LA PAGE SUIVANTE
     doc.add_page_break()
@@ -51,3 +51,14 @@ def annexe_fiche(doc):
     encadre(doc, "**PIÈGES CLASSIQUES** : le 9 sans le Valet est très faible ; un 10 sec vaut moins qu'une petite carte ; "
             "purger aveuglément au Pli 2 détruit le score (-53 pts) ; le sacrifice est suicidaire en FFB ; "
             "un capot ne s'annonce jamais sur un compte de plis théorique.")
+
+    titre(doc, "Mémo Entame au Pli 1", 2)
+    encadre(doc,
+        "**Preneur** : V+9 avec au moins un autre atout, entamer du Valet ; 9 sans V, petit atout.\n"
+        "**Preneur, V sans 9** : tenir compte du palier et de la coinche ; à 80–100, la décision reste nuancée.\n"
+        "**Partenaire** : petits atouts à 90–100 ; préférence nette pour l'atout à 110+ ; à 80, tenir compte des atouts du preneur.\n"
+        "**Défense avec As** : tirer l'As plus volontiers avec au plus 2 atouts ; avec 3+, préserver les reprises de main.\n"
+        "**Défense sans As** : couleur du partenaire, puis couleur longue ; singlette seulement comme option favorable à 120–130.\n"
+        "**Contrat coinché en défense** : éviter l'entame atout.\n"
+        "**Interdit tactique** : en attaque, ne pas lancer un As dans la couleur annoncée par l'adversaire."
+    )

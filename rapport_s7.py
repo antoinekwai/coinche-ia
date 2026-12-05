@@ -72,6 +72,42 @@ def section_carte(doc):
         "Le jeu d'élite ne purge au Pli 2 que dans environ **59 % des cas**. Dans les 41 % restants, préserver ses atouts et affranchir ses couleurs extérieures est supérieur."
     ])
 
+    titre(doc, "Du champion V6.1 à BotChampionV7", 2)
+    paragraphe(doc, "La version 2.2 réunit trois briques validées et distingue les décisions selon l'information "
+               "disponible : le Pli 1 reste une décision d'entame, le Pli 2 est traité à cartes fermées, "
+               "et le solveur exact intervient lorsque les cartes jouées rendent la recherche praticable.")
+
+    titre(doc, "Solveur exact C++17 Bitboard", 3)
+    paragraphe(doc, "Le solveur a réussi **1 000 tests d'exactitude sur 1 000**. À six plis restants, "
+               "le bitboard accélère le calcul d'un facteur **654**, pour un temps mesuré de **3,16 ms**.")
+
+    titre(doc, "Détective Hybride v4", 3)
+    tableau(doc, ["Indicateur au Pli 3", "Détective v3", "Belief v1", "Hybride v4"], [
+        ["Valet d'atout correctement identifié", "65,5 %", "Non communiqué", "77,6 %"],
+        ["9 d'atout correctement identifié", "57,0 %", "Non communiqué", "63,0 %"],
+        ["Légalité des coups", "—", "—", "100,0 %"],
+        ["Vitesse relative", "Référence", "—", "2,2×"],
+    ])
+    paragraphe(doc, "Les taux détaillés de Belief v1 ne sont pas reportés dans les résultats utilisés ici ; "
+               "ils ne sont donc pas interpolés. Les valeurs chiffrées comparent le Détective v3 et "
+               "l'Hybride v4.")
+
+    titre(doc, "La leçon de l'Oracle omniscient : Strategy Fusion", 3)
+    paragraphe(doc, "Entraîner les Plis 1–2 sur des cibles calculées à cartes ouvertes donne au modèle "
+               "une information qu'il ne possède pas en match : cette fusion de stratégies dégrade le "
+               "résultat réel de **−1,74** et **−1,11 point**. À l'inverse, la Policy Iteration à cartes "
+               "fermées, optimisée directement en Marque Nette, a produit Pli1Pro sur 250 000 donnes. "
+               "Sur 10 000 donnes miroir, Pli1Pro devance V2 de **+0,82 ± 0,77** globalement et de "
+               "**+1,85 ± 1,34** sur les contrats ≥110 ou coinchés.")
+
+    titre(doc, "Certification de BotChampionV7 contre V6.1", 3)
+    tableau(doc, ["Indicateur (500 donnes miroir, 1 000 manches)", "BotChampionV7", "Bot-MC-IA v6.1", "Écart V7"], [
+        ["Marque nette globale", "—", "—", "+6,40 ± 5,25 pts"],
+        ["Marque nette sur contrats coinchés", "—", "—", "+23,91 ± 22,87 pts"],
+        ["Points faits, hors belote", "82,60", "79,40", "+3,21 ± 1,74 pts"],
+        ["Points faits, avec belote", "85,03", "81,82", "+3,21 ± 1,74 pts"],
+    ])
+
 
 def section_limites(doc):
     titre(doc, "8. Les limites de l'étude")
