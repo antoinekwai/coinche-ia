@@ -10,7 +10,8 @@ from moteur import cartes_jouables, gagnant_pli, points, equipe_belote, decompte
 from jouer import trier_main
 import paquet
 from bot_mc_ia import BotMCIA
-from bot_mc_ia_v6 import BotMCIAv6, FICHIER_V6_RESEAU
+from bot_mc_ia_v6 import FICHIER_V6_RESEAU
+from bot_champion_v7 import BotChampionV7
 from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain
@@ -19,8 +20,8 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "coinche-cle-secrete-production-2026")
 
 
-class BotGrandMaitre(BotMCIAv6):
-    nom = "Grand Maître (v6 Réseau V2)"
+class BotGrandMaitre(BotChampionV7):
+    nom = "Grand Maître (V7)"
 
 
 def obtenir_bots(niveau):
@@ -188,14 +189,35 @@ def executer_un_coup_bot_enchere(partie, bots):
     j = partie["tour"]
     bot = bots[j]
     bot.encheres = partie["encheres"]
-    dec = bot.annoncer(partie["mains"][j], j, partie["contrat"], regles)
+
+    # SI ON RÉPOND À UNE COINCHE : Seules Surcoinche ou Passe sont légales !
+    if partie.get("reponse_coinche"):
+        veut_sur = False
+        if hasattr(bot, "surcoincher"):
+            try:
+                veut_sur = bool(bot.surcoincher(partie["mains"][j], j, partie["contrat"], regles))
+            except Exception:
+                veut_sur = False
+        dec = "surcoinche" if veut_sur else "passe"
+    else:
+        dec = bot.annoncer(partie["mains"][j], j, partie["contrat"], regles)
+
     traiter_decision_enchere(partie, bots, j, dec)
+
 
 def traiter_decision_enchere(partie, bots, joueur, dec):
     regles = REGLES_STANDARD
+
+    # VERROU DE SÉCURITÉ ABSOLU : Si le contrat est coinché, AUCUNE annonce de points n'est permise !
+    if partie.get("reponse_coinche"):
+        if dec not in ("surcoinche", "passe"):
+            print(f"⚠️ ENCHÈRE STRICTEMENT INTERDITE : {nom_joueur(joueur)} tentait d'annoncer {dec} après une Coinche ! Forcé à Passe.", flush=True)
+            dec = "passe"
+
     if isinstance(dec, tuple) and not annonce_valide(dec, partie["contrat"], regles):
         print(f"⚠️ ENCHÈRE ILLÉGALE refusée : {nom_joueur(joueur)} proposait {dec} sur {partie['contrat']}", flush=True)
         dec = "passe"
+
 
     # 1. COINCHE INITIALE : ouvre la phase de réponse pour le camp attaqué
     if dec == "coinche" and partie["contrat"] and partie["contrat"]["joueur"] % 2 != joueur % 2:
@@ -361,6 +383,9 @@ def ramasser_pli_et_continuer(partie, session_data):
     partie["plis_donne"].append((gagnant % 2, [c for _, c in partie["dernier_pli"]]))
     partie["pli_en_cours"] = []
     partie["info_pli_termine"] = None
+    # Nettoyer les bulles éphémères du pli précédent (Belote, Rebelote, etc.)
+    partie["bulles"] = ["", "", "", ""]
+
 
     if len(partie["historique"]) == 32:
         cloturer_donne(partie, session_data)
@@ -370,6 +395,7 @@ def ramasser_pli_et_continuer(partie, session_data):
         partie["message"] = f"À {nom_joueur(gagnant)} d'entamer le pli suivant."
 
 def cloturer_donne(partie, session_data):
+    partie["bulles"] = ["", "", "", ""]
     bareme = session_data.get("bareme", "contrat")
     regles = dict(REGLES_STANDARD, mode_score=bareme)
     marque, reussi = decompte(partie["contrat"], partie["pts_cartes"], partie["plis_faits"], partie["belote_equipe"], regles)
@@ -733,7 +759,7 @@ def route_export_donne():
     ]
     noms_niveaux = {
         "normal": "IA Rapide (Réseau V2)",
-        "expert": "Grand Maître (v6 Hybride V2 40s)",
+        "expert": "Grand Maître (V7)",
         "coop": "Bot-Coop"
     }
     lignes.append(f"\nNiveau des bots : {noms_niveaux.get(data.get('niveau', 'coop'))}")

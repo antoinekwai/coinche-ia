@@ -1,5 +1,8 @@
 """V7 card-play champion: Pli1Pro, V4 residual, then exact CPP."""
 
+import logging
+import os
+import subprocess
 from functools import lru_cache
 from pathlib import Path
 
@@ -14,6 +17,7 @@ from solveur_cpp import SolveurExactCPP
 _ROOT = Path(__file__).resolve().parent
 _PLI1_MODEL = str(_ROOT / "ia_pli1_pro.pt")
 _V4_MODEL = str(_ROOT / "ia_v4_ferme.pt")
+_LOGGER = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=None)
@@ -105,9 +109,19 @@ class BotChampionV7(BotMCIAv6):
 
     nom = "Bot Champion V7"
 
-    def __init__(self):
-        super().__init__(nb_simulations=40)
+    def __init__(self, nb_simulations=None, facteur_pool=None):
+        if nb_simulations is None:
+            nb_simulations = int(os.environ.get("COINCHE_V7_SIMULATIONS", "40"))
+        if facteur_pool is None:
+            facteur_pool = int(os.environ.get("COINCHE_V7_POOL", "5"))
+        if nb_simulations < 1:
+            raise ValueError("nb_simulations doit être un entier positif")
+        if facteur_pool < 1:
+            raise ValueError("facteur_pool doit être un entier positif")
+        super().__init__(nb_simulations=nb_simulations)
+        self.facteur_pool = facteur_pool
         self._solveurs_cpp = {}
+        self._solveur_cpp_indisponible = False
 
     def _solveur_cpp(self, atout, regles):
         signature = tuple(sorted(
@@ -213,15 +227,36 @@ class BotChampionV7(BotMCIAv6):
             self.encheres,
             contrat,
             regles,
-            nb_mondes=40,
-            facteur_pool=5,
+            nb_mondes=self.nb_simulations,
+            facteur_pool=self.facteur_pool,
         )
         points_passes, plis_passes = bilan_passe(self.historique, atout)
         belote_att_par_monde = [
             belote_imaginee(world, self.historique, atout) == camp_attaquant
             for world in mondes
         ]
-        scores = self._solveur_cpp(atout, regles).evaluer_coups_mondes(
+        if self._solveur_cpp_indisponible:
+            return super().jouer_carte(
+                main, jouables, pli, contrat, joueur, regles
+            )
+        try:
+            solveur = self._solveur_cpp(atout, regles)
+        except (
+            OSError,
+            RuntimeError,
+            subprocess.SubprocessError,
+            AttributeError,
+        ) as exc:
+            self._solveur_cpp_indisponible = True
+            _LOGGER.warning(
+                "Solveur Exact C++ indisponible (%s) ; "
+                "bascule sur BotMCIAv6 pour cette session.",
+                exc,
+            )
+            return super().jouer_carte(
+                main, jouables, pli, contrat, joueur, regles
+            )
+        scores = solveur.evaluer_coups_mondes(
             mondes_mains=mondes,
             pli=pli,
             premier=(joueur - len(pli)) % 4,
