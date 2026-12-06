@@ -1,12 +1,13 @@
 """
 professeur_v2.py
 MODULE PÉDAGOGIQUE OFFICIEL COINCHE IA (Novembre 2026) :
-1. Jeu de la carte : évaluation par le moteur champion BotMCIAv6 (Réseau V2 + Détective v3).
-   Zéro JoueurRegles, vraies simulations neuronales V2.
+1. Jeu de la carte : Pli 1–2 alignés sur BotChampionV8 (Pli1Pro + Garde-Fou v2,
+   puis Pli2Pro); simulations neuronales V2 du Professeur pour les plis suivants.
 2. Diagnostics tactiques précis (As-10, atout au preneur, don de points, timing de purge).
 3. Enchères : évaluation par rapport à la grille officielle du Système v2 et à la formule de coinche.
 """
 import random
+from pathlib import Path
 import numpy as np
 import torch
 from moteur import cartes_jouables, COULEURS, points, gagnant_pli, RANGS
@@ -16,9 +17,16 @@ from montecarlo import manques, bilan_passe, belote_imaginee, contrat_reussi
 from detective_v3 import imaginer_v3
 from ia_joueur import cartes_sont_equivalentes_rapide
 from bot_mc_ia_v6 import BotMCIAv6, FICHIER_V6_RESEAU
+from bot_champion_v8 import BotChampionV8
 
-# Instance singleton du champion pour évaluer les coups
-_PROF_BOT = BotMCIAv6(nb_simulations=25, fichier_reseau=FICHIER_V6_RESEAU)
+# Les plis 1 et 2 suivent directement les politiques V8; les simulations
+# V2 du Professeur restent utilisées pour les plis suivants.
+_ROOT = Path(__file__).resolve().parent
+_PROF_BOT = BotMCIAv6(
+    nb_simulations=25,
+    fichier_reseau=str(_ROOT / FICHIER_V6_RESEAU),
+)
+_PROF_BOT_V8 = BotChampionV8()
 
 
 def diagnostiquer_erreur_carte(c_jouee, top_c, jouables, main, pli, contrat, joueur, historique, sont_equiv, ecart_proba, ecart_pts):
@@ -102,8 +110,107 @@ def diagnostiquer_erreur_carte(c_jouee, top_c, jouables, main, pli, contrat, jou
         return f"Ligne de jeu sous-optimale : jouer {top_c[0]}{top_c[1]} offrait une bien meilleure chance de réussite du contrat (+{int(ecart_proba*100)} % de succès)."
 
 
-def evaluer_decision_carte(main, jouables, pli, contrat, joueur, carte_jouee, historique, encheres, regles):
-    """Évalue la décision de carte de l'humain avec le champion BotMCIAv6."""
+def _evaluer_pli12_v8(
+    main,
+    jouables,
+    pli,
+    contrat,
+    joueur,
+    carte_jouee,
+    historique,
+    encheres,
+    regles,
+    belote_declaree,
+    num_pli,
+    snapshot,
+):
+    _PROF_BOT_V8.historique = list(historique)
+    _PROF_BOT_V8.encheres = list(encheres) if encheres else []
+    _PROF_BOT_V8.belote_declaree = belote_declaree
+    top_carte = _PROF_BOT_V8.jouer_carte(
+        main, jouables, pli, contrat, joueur, regles
+    )
+    scores = _PROF_BOT_V8._last_policy_scores
+    score_key = "pli1_pro" if num_pli == 1 else "pli2_pro"
+    if scores is None or score_key not in scores:
+        raise RuntimeError(
+            f"Les scores de la politique V8 du Pli {num_pli} sont absents."
+        )
+
+    score_by_card = {
+        card: float(score)
+        for card, score in zip(scores["cards"], scores[score_key])
+    }
+    if set(score_by_card) != set(jouables):
+        raise RuntimeError(
+            f"Les cartes évaluées par V8 ne correspondent pas aux coups légaux "
+            f"du Pli {num_pli}."
+        )
+
+    sont_equiv = cartes_sont_equivalentes_rapide(
+        carte_jouee,
+        top_carte,
+        main,
+        pli,
+        contrat["atout"],
+        historique,
+    )
+    regret = max(
+        0.0,
+        max(score_by_card.values()) - score_by_card[carte_jouee],
+    )
+    if carte_jouee == top_carte or sont_equiv or regret <= 0.08:
+        apprec = ("Meilleur coup", "green", "🌟 Référence V8 suivie")
+    elif regret <= 0.16:
+        apprec = ("Solide", "blue", "👍 Choix proche de la référence V8")
+    elif regret <= 0.25:
+        apprec = ("Imprécision", "orange", f"⚠️ Référence V8 : {top_carte[0]}{top_carte[1]}")
+    else:
+        apprec = ("Erreur", "red", f"❌ Référence V8 : {top_carte[0]}{top_carte[1]}")
+
+    options = [
+        {
+            "carte": f"{card[0]}{card[1]}",
+            "proba": "—",
+            "pts": f"{score_by_card[card] * 100:+.1f} pts (V8)",
+            "top": card == top_carte,
+        }
+        for card in sorted(
+            jouables,
+            key=lambda card: (card == top_carte, score_by_card[card]),
+            reverse=True,
+        )
+    ]
+    policy_name = "Pli1Pro + Garde-Fou v2" if num_pli == 1 else "Pli2Pro"
+    snapshot.update({
+        "label": apprec[0],
+        "couleur": apprec[1],
+        "message": apprec[2],
+        "top_carte": top_carte,
+        "ecart": regret,
+        "explication": (
+            f"Référence directe BotChampionV8 ({policy_name}). La colonne "
+            "Total affiche la marge nette prédite; aucune probabilité de "
+            "réussite n'est simulée pour ce pli."
+        ),
+        "options": options,
+    })
+    return snapshot
+
+
+def evaluer_decision_carte(
+    main,
+    jouables,
+    pli,
+    contrat,
+    joueur,
+    carte_jouee,
+    historique,
+    encheres,
+    regles,
+    belote_declaree=None,
+):
+    """Évalue Pli 1–2 directement avec V8, puis par rollouts V2."""
     atout = contrat["atout"]
     num_pli = len(historique) // 4 + 1
     
@@ -125,6 +232,22 @@ def evaluer_decision_carte(main, jouables, pli, contrat, joueur, carte_jouee, hi
             "options": [{"carte": f"{carte_jouee[0]}{carte_jouee[1]}", "proba": "100 %", "pts": "-", "top": True}]
         })
         return snapshot
+
+    if num_pli <= 2:
+        return _evaluer_pli12_v8(
+            main,
+            jouables,
+            pli,
+            contrat,
+            joueur,
+            carte_jouee,
+            historique,
+            encheres,
+            regles,
+            belote_declaree,
+            num_pli,
+            snapshot,
+        )
 
     eq, attaque = joueur % 2, contrat["joueur"] % 2
     N = _PROF_BOT.nb_simulations
@@ -382,7 +505,7 @@ def force_defensive_coinche(main, atout):
     return force
 
 
-def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0):
+def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, score_nous=0, score_eux=0, bareme="contrat"):
     """Analyse complète tour par tour : Espérances chiffrées + Doctrine Système v2 + Notes."""
     commentaires = []
     actions_humain = [(idx, d) for idx, (j, d) in enumerate(encheres_partie) if j == joueur_humain]
@@ -503,7 +626,7 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0):
         notes_actions.append(note_tour)
         if tour_num < len(actions_humain):
             commentaires.append("---")
-            
+
         # 4. CONSEIL DE MATCH PLAY (GESTION DU SCORE DE LA PARTIE)
         obj_match = 1500 if bareme == "ffb" else 1000
         manque_nous = obj_match - score_nous

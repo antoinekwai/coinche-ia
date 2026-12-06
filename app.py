@@ -4,24 +4,28 @@ import json
 import time
 import uuid
 import random
+from pathlib import Path
 from flask import Flask, render_template, jsonify, request, session
 from regles import REGLES_STANDARD
 from moteur import cartes_jouables, gagnant_pli, points, equipe_belote, decompte, COULEURS, RANGS
 from jouer import trier_main
 import paquet
 from bot_mc_ia import BotMCIA
-from bot_mc_ia_v6 import FICHIER_V6_RESEAU
-from bot_champion_v7 import BotChampionV7
+from bot_mc_ia_v6 import FICHIER_V6_RESEAU as _FICHIER_V6_RESEAU
+from bot_champion_v8 import BotChampionV8
 from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain
 
+FICHIER_V6_RESEAU = str(
+    Path(__file__).resolve().with_name(_FICHIER_V6_RESEAU)
+)
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "coinche-cle-secrete-production-2026")
 
 
-class BotGrandMaitre(BotChampionV7):
-    nom = "Grand Maître (V7)"
+class BotGrandMaitre(BotChampionV8):
+    nom = "Grand Maître (V8)"
 
 
 def obtenir_bots(niveau):
@@ -678,7 +682,13 @@ def route_jouer_carte():
     verifier_belote_pose(partie, 0, carte)
     analyse = evaluer_decision_carte(
         partie["mains"][0], jouables, partie["pli_en_cours"], partie["contrat"],
-        0, carte, partie["historique"], partie["encheres"], regles
+        0, carte, partie["historique"], partie["encheres"], regles,
+        belote_declaree=(
+            (partie["joueur_belote"], partie["belote_etape"])
+            if partie.get("joueur_belote") is not None
+            and partie.get("belote_etape", 0) > 0
+            else None
+        ),
     )
     if analyse:
         partie["debrief_carte"].append(analyse)
@@ -759,7 +769,7 @@ def route_export_donne():
     ]
     noms_niveaux = {
         "normal": "IA Rapide (Réseau V2)",
-        "expert": "Grand Maître (V7)",
+        "expert": "Grand Maître (V8)",
         "coop": "Bot-Coop"
     }
     lignes.append(f"\nNiveau des bots : {noms_niveaux.get(data.get('niveau', 'coop'))}")

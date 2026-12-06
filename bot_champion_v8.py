@@ -40,7 +40,10 @@ _SOLVER_CACHE_LOCK = threading.Lock()
 
 @lru_cache(maxsize=None)
 def _joueur_pli1_pro(model_path):
-    return JoueurPli1Pro(fichier_pli1_pro=model_path)
+    return JoueurPli1Pro(
+        fichier_pli1_pro=model_path,
+        fichier_v2=_V2_MODEL,
+    )
 
 
 @lru_cache(maxsize=None)
@@ -74,21 +77,23 @@ def _evaluer_contrat_v8(
     regles,
     nb_mondes=40,
     facteur_pool=4,
+    mondes=None,
 ):
     """Evaluate an auction contract with Belief v2 worlds and V2 rollouts."""
     premier = encheres[0][0] if encheres else joueur
-    mondes = imaginer_hybride_v5(
-        main,
-        joueur,
-        [],
-        [],
-        encheres,
-        contrat_candidat,
-        regles,
-        nb_mondes=nb_mondes,
-        facteur_pool=facteur_pool,
-        fichier_belief_v2=_BELIEF_V2_MODEL,
-    )
+    if mondes is None:
+        mondes = imaginer_hybride_v5(
+            main,
+            joueur,
+            [],
+            [],
+            encheres,
+            contrat_candidat,
+            regles,
+            nb_mondes=nb_mondes,
+            facteur_pool=facteur_pool,
+            fichier_belief_v2=_BELIEF_V2_MODEL,
+        )
     if not mondes:
         raise RuntimeError("Belief v2 n'a généré aucun monde pour l'enchère.")
 
@@ -273,6 +278,7 @@ class BotChampionV8(BotMCIAv6):
         self.ia_v2 = _joueur_v2(_V2_MODEL)
         self._solveur_cpp_indisponible = False
         self._belief_v2 = _get_detecteur_belief_v2(_BELIEF_V2_MODEL)
+        self._last_policy_scores = None
 
     def _set_policy_context(self, policy):
         policy.historique = list(self.historique)
@@ -319,12 +325,11 @@ class BotChampionV8(BotMCIAv6):
             seuil = 0.80 if candidat["capot"] else 0.75
             if taux_reussite < seuil or marque_nette <= 0:
                 repli = (120, atout)
-                return (
+                decision = (
                     repli
                     if annonce_valide(repli, contrat, regles)
                     else "passe"
                 )
-            return decision
 
         if (
             decision == "coinche"
@@ -337,6 +342,79 @@ class BotChampionV8(BotMCIAv6):
             )
             return "coinche" if 1.0 - taux_reussite >= 0.58 else "passe"
 
+        if (
+            isinstance(decision, tuple)
+            and decision[0] >= 120
+            and regles.get("capot_autorise", True)
+        ):
+            valeur, atout = decision
+            est_capot = (
+                regles.get("capot_autorise", True)
+                and valeur == regles["valeur_capot"]
+            )
+            has_top_trumps = (
+                ("V", atout) in main
+                and ("9", atout) in main
+                and sum(card_suit == atout for _, card_suit in main) >= 4
+            )
+            capot_bid = (regles["valeur_capot"], atout)
+            if (
+                not est_capot
+                and has_top_trumps
+                and annonce_valide(capot_bid, contrat, regles)
+            ):
+                declarant = premier_declarant_couleur(
+                    self.encheres or [], joueur, atout
+                )
+                capot_contract = {
+                    "valeur": regles["valeur_capot"],
+                    "atout": atout,
+                    "joueur": declarant,
+                    "dernier_encherisseur": joueur,
+                    "coinche": 0,
+                    "capot": True,
+                }
+                normal_contract = {
+                    **capot_contract,
+                    "valeur": valeur,
+                    "capot": False,
+                }
+                auctions = list(self.encheres or [])
+                capot_worlds = imaginer_hybride_v5(
+                    main,
+                    joueur,
+                    [],
+                    [],
+                    auctions,
+                    capot_contract,
+                    regles,
+                    nb_mondes=self.nb_mondes_encheres,
+                    facteur_pool=self.facteur_pool_encheres,
+                    fichier_belief_v2=_BELIEF_V2_MODEL,
+                )
+                capot_rate, capot_margin = _evaluer_contrat_v8(
+                    main,
+                    joueur,
+                    auctions,
+                    capot_contract,
+                    regles,
+                    nb_mondes=self.nb_mondes_encheres,
+                    facteur_pool=self.facteur_pool_encheres,
+                    mondes=capot_worlds,
+                )
+                _, normal_margin = _evaluer_contrat_v8(
+                    main,
+                    joueur,
+                    auctions,
+                    normal_contract,
+                    regles,
+                    nb_mondes=self.nb_mondes_encheres,
+                    facteur_pool=self.facteur_pool_encheres,
+                    mondes=capot_worlds,
+                )
+                if capot_rate >= 0.82 and capot_margin > normal_margin + 15.0:
+                    decision = capot_bid
+
         return decision
 
     def surcoincher(self, main, joueur, contrat, regles):
@@ -348,6 +426,7 @@ class BotChampionV8(BotMCIAv6):
         return taux_reussite >= 0.82
 
     def jouer_carte(self, main, jouables, pli, contrat, joueur, regles):
+        self._last_policy_scores = None
         if not jouables:
             raise ValueError("Le bot a reçu une liste de coups légaux vide.")
         if len(jouables) == 1:
@@ -359,6 +438,7 @@ class BotChampionV8(BotMCIAv6):
             ai_choice = policy.jouer_carte(
                 main, jouables, pli, contrat, joueur, regles
             )
+            self._last_policy_scores = policy.last_scores
             if self.historique or pli:
                 return ai_choice
 
@@ -424,9 +504,11 @@ class BotChampionV8(BotMCIAv6):
         if len(self.historique) < 8:
             policy = _joueur_pli2_pro(_PLI2_MODEL, _V2_MODEL)
             self._set_policy_context(policy)
-            return policy.jouer_carte(
+            selected = policy.jouer_carte(
                 main, jouables, pli, contrat, joueur, regles
             )
+            self._last_policy_scores = policy.last_scores
+            return selected
 
         if self._solveur_cpp_indisponible:
             return super().jouer_carte(
