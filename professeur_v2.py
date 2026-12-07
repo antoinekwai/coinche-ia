@@ -46,12 +46,12 @@ def diagnostiquer_erreur_carte(c_jouee, top_c, jouables, main, pli, contrat, jou
             return "Entame d'école : en tant que preneur, purger au Valet maître désarme immédiatement la défense."
         if len(pli) == 0 and est_partenaire_preneur and c_jouee[1] == atout:
             return "Excellent jeu d'équipe : jouer atout vers votre preneur lui donne la main et purge les adversaires."
-        if sont_equiv:
-            return f"Coup équivalent. Vous possédez les cartes maîtresses consécutives ({c_jouee[0]} et {top_c[0]} de {c_jouee[1]}). Jouer l'une ou l'autre est parfaitement équivalent en levée."
+        if sont_equiv and c_jouee != top_c:
+            return f"Coup équivalent. Vous possédez des cartes consécutives équivalentes ({c_jouee[0]} et {top_c[0]} de {c_jouee[1]}). Jouer l'une ou l'autre est identique en levée."
         return "Choix optimal. Votre décision maximise les chances de réussite du contrat."
 
-    if sont_equiv:
-        return f"Coup équivalent. Vous possédez les cartes maîtresses consécutives ({c_jouee[0]} et {top_c[0]} de {c_jouee[1]}). Jouer l'une ou l'autre est parfaitement équivalent en levée."
+    if sont_equiv and c_jouee != top_c:
+        return f"Coup équivalent. Vous possédez des cartes consécutives équivalentes ({c_jouee[0]} et {top_c[0]} de {c_jouee[1]}). Jouer l'une ou l'autre est identique en levée."
 
     # 2. NON-RESPECT DE LA CONVENTION AS-10 EN ATTAQUE
     if attaque and c_jouee[1] != atout and top_c[1] != atout and c_jouee[1] == top_c[1]:
