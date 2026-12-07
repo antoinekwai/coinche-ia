@@ -88,8 +88,9 @@ def tableau(doc, entete, lignes, largeurs=None, taille=10):
 
 
 def encadre(doc, texte, couleur="DEEAF6"):
-    """Encadré coloré pour les messages clés."""
+    """Encadré coloré insécable pour les messages clés."""
     t = doc.add_table(rows=1, cols=1)
+    t.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
     c = t.rows[0].cells[0]
     _ombrer(c, couleur)
     _texte(c.paragraphs[0], texte)
