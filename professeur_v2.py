@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 import torch
 from moteur import cartes_jouables, COULEURS, points, gagnant_pli, RANGS
-from regles import REGLES_STANDARD
+from regles import REGLES_STANDARD, VARIANTE_POINTS_FAITS
+from ia_encheres_pro import JoueurEncheresPro
 from systeme_v2 import SysV2, niveau_v2
 from montecarlo import manques, bilan_passe, belote_imaginee, contrat_reussi
 from detective_v3 import imaginer_v3
@@ -160,19 +161,20 @@ def _evaluer_pli12_v8(
         max(score_by_card.values()) - score_by_card[carte_jouee],
     )
     if carte_jouee == top_carte or sont_equiv or regret <= 0.08:
-        apprec = ("Meilleur coup", "green", "🌟 Référence V8 suivie")
+        apprec = ("Meilleur coup", "green", "🌟 Référence V9 suivie")
     elif regret <= 0.16:
-        apprec = ("Solide", "blue", "👍 Choix proche de la référence V8")
+        apprec = ("Solide", "blue", "👍 Choix proche de la référence V9")
     elif regret <= 0.25:
-        apprec = ("Imprécision", "orange", f"⚠️ Référence V8 : {top_carte[0]}{top_carte[1]}")
+        apprec = ("Imprécision", "orange", f"⚠️ Référence V9 : {top_carte[0]}{top_carte[1]}")
     else:
-        apprec = ("Erreur", "red", f"❌ Référence V8 : {top_carte[0]}{top_carte[1]}")
+        apprec = ("Erreur", "red", f"❌ Référence V9 : {top_carte[0]}{top_carte[1]}")
 
+    top_score = score_by_card[top_carte]
     options = [
         {
             "carte": f"{card[0]}{card[1]}",
-            "proba": "—",
-            "pts": f"{score_by_card[card] * 100:+.1f} pts (V8)",
+            "proba": "Réf" if card == top_carte else f"{(score_by_card[card] - top_score) * 100:+.0f} pts",
+            "pts": f"{score_by_card[card] * 100:+.1f} pts (V9)",
             "top": card == top_carte,
         }
         for card in sorted(
@@ -189,13 +191,13 @@ def _evaluer_pli12_v8(
         "top_carte": top_carte,
         "ecart": regret,
         "explication": (
-            f"Référence directe BotChampionV8 ({policy_name}). La colonne "
-            "Total affiche la marge nette prédite; aucune probabilité de "
-            "réussite n'est simulée pour ce pli."
+            f"Référence directe Grand Maître V9 ({policy_name}). "
+            "L'écart est exprimé en points de marque nette estimés par rapport au meilleur coup."
         ),
         "options": options,
     })
     return snapshot
+
 
 
 def evaluer_decision_carte(
@@ -264,20 +266,23 @@ def evaluer_decision_carte(
     # Points et plis déjà réalisés dans les plis passés de la donne
     passe_pts, passe_plis = bilan_passe(historique, atout)
 
-    # Simulations déroulées par le réseau V2 d'élite
+    # Transmettre le contexte réel au simulateur (indispensable pour le Dix de Der et les coupes !)
+    _PROF_BOT.historique = list(historique)
+    _PROF_BOT.encheres = list(encheres) if encheres else []
+    _PROF_BOT.belote_declaree = belote_declaree
+
+    # Simulations déroulées par le réseau V2 d'élite (inclut déjà bilan_passe + Dix de Der)
     for m_sim in mains_echantillons:
         bel = belote_imaginee(m_sim, historique, atout)
         for c in jouables:
-            pts_futurs, plis_futurs = _PROF_BOT.simuler_avec_ia_v2(m_sim, pli, atout, contrat, joueur, c, regles)
-            # Total cumulé de la donne : points passés + points futurs
-            pts_cumules = [passe_pts[e] + pts_futurs[e] for e in (0, 1)]
-            plis_cumules = [passe_plis[e] + plis_futurs[e] for e in (0, 1)]
+            pts_cumules, plis_cumules = _PROF_BOT.simuler_avec_ia_v2(m_sim, pli, atout, contrat, joueur, c, regles)
 
             reussi = contrat_reussi(contrat, pts_cumules[attaque], plis_cumules[attaque], bel == attaque, regles)
             gagne = reussi if eq == attaque else not reussi
             if gagne:
                 victoires[c] += 1
             pts_totaux[c] += pts_cumules[eq]
+
 
     scores_compares = {c: (victoires[c] / N) * 1000.0 + (pts_totaux[c] / N) for c in jouables}
     top_carte = max(jouables, key=scores_compares.get)
@@ -513,6 +518,10 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
         return ["📍 Aucune action enregistrée pour le joueur Sud."], []
 
     sys_v2 = SysV2()
+
+    regles_act = VARIANTE_POINTS_FAITS if bareme != "contrat" else REGLES_STANDARD
+    bot_v9_enc = JoueurEncheresPro(marge_derogation_pts=5.0)
+
     notes_actions = []
 
     for tour_num, (idx_action, action) in enumerate(actions_humain, 1):
@@ -559,30 +568,35 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
                 commentaires.append("---")
             continue
 
-        # 2. CAS NORMAL : ENCHÈRES CLASSIQUES
+        # 2. CAS NORMAL : ENCHÈRES CLASSIQUES & COMBATS V9
+        sys_v2.encheres = list(encheres_avant)
+        decision_recommandee = sys_v2.annoncer(main_depart, joueur_humain, dernier_c, regles_act)
+        nom_reco = f"{decision_recommandee[0]} {decision_recommandee[1]}" if isinstance(decision_recommandee, tuple) else str(decision_recommandee).upper()
+
+        bot_v9_enc.encheres = list(encheres_avant)
+        decision_v9 = bot_v9_enc.annoncer(main_depart, joueur_humain, dernier_c, regles_act)
+        nom_v9 = f"{decision_v9[0]} {decision_v9[1]}" if isinstance(decision_v9, tuple) else str(decision_v9).upper()
+
+        # On évite les simulations bruitées sur une ouverture calme où le Passe est évident
         meilleure_opt = None
         bilan_tour = None
-        try:
-            bilan_tour = simuler_esperance_options_tour(main_depart, encheres_avant, action, joueur_humain)
-            if bilan_tour:
-                meilleure_opt = max(bilan_tour, key=bilan_tour.get)
-                tries = sorted(bilan_tour.items(), key=lambda x: x[1], reverse=True)
-                top_opts = dict(tries[:3])
-                for opt_lbl, esp in bilan_tour.items():
-                    if action_nom in opt_lbl and opt_lbl not in top_opts:
-                        top_opts[opt_lbl] = esp
-                commentaires.append("  *Espérances comparées (meilleures options) :*")
-                for opt_lbl, esp in sorted(top_opts.items(), key=lambda x: x[1], reverse=True):
-                    etoile = " 🌟 (Optimal)" if opt_lbl == meilleure_opt else ""
-                    signe = "+" if esp > 0 else ""
-                    commentaires.append(f"    • {opt_lbl} : **{signe}{esp} pts**{etoile}")
-        except Exception:
-            pass
-
-        # Conseil doctrinal Système v2
-        sys_v2.encheres = list(encheres_avant)
-        decision_recommandee = sys_v2.annoncer(main_depart, joueur_humain, dernier_c, REGLES_STANDARD)
-        nom_reco = f"{decision_recommandee[0]} {decision_recommandee[1]}" if isinstance(decision_recommandee, tuple) else str(decision_recommandee).upper()
+        if not (dernier_c is None and decision_recommandee == "passe" and decision_v9 == "passe"):
+            try:
+                bilan_tour = simuler_esperance_options_tour(main_depart, encheres_avant, action, joueur_humain)
+                if bilan_tour:
+                    meilleure_opt = max(bilan_tour, key=bilan_tour.get)
+                    tries = sorted(bilan_tour.items(), key=lambda x: x[1], reverse=True)
+                    top_opts = dict(tries[:3])
+                    for opt_lbl, esp in bilan_tour.items():
+                        if action_nom in opt_lbl and opt_lbl not in top_opts:
+                            top_opts[opt_lbl] = esp
+                    commentaires.append("  *Espérances comparées (meilleures options) :*")
+                    for opt_lbl, esp in sorted(top_opts.items(), key=lambda x: x[1], reverse=True):
+                        etoile = " 🌟 (Optimal)" if opt_lbl == meilleure_opt else ""
+                        signe = "+" if esp > 0 else ""
+                        commentaires.append(f"    • {opt_lbl} : **{signe}{esp} pts**{etoile}")
+            except Exception:
+                pass
 
         couleurs_adv_tour = {
             act[1] for j_p, act in encheres_avant
@@ -594,21 +608,28 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
         note_tour = 0.6
         if annonce_adverse:
             commentaires.append(f"  • ⚠️ *Faute de doctrine* : Vous avez surenchéri à **{action_nom}** dans une couleur annoncée par l'adversaire !")
-            commentaires.append(f"  • *Recommandation Système v2* : Le système conseillait **{nom_reco}**.")
+            commentaires.append(f"  • *Recommandation* : Système v2 conseillait **{nom_reco}** (Grand Maître V9 : **{nom_v9}**).")
             note_tour = 0.0
-        elif action == decision_recommandee or action_est_optimale:
-            if action == decision_recommandee:
+        elif action == decision_recommandee or action == decision_v9 or action_est_optimale:
+            if action == decision_v9 and decision_v9 != decision_recommandee:
+                commentaires.append(f"  • 🌟 *Choix Grand Maître (V9)* : Votre décision **{action_nom}** suit l'IA Enchères Pro (Système v2 : {nom_reco}).")
+            elif action == decision_recommandee:
                 commentaires.append(f"  • *Système officiel* : Votre décision **{action_nom}** est 100 % conforme au Système v2.")
+                if decision_v9 != decision_recommandee:
+                    commentaires.append(f"    -> *Alternative Grand Maître (V9)* : **{nom_v9}**.")
             else:
                 commentaires.append(f"  • *Décision tactique validée* : Votre choix **{action_nom}** maximise l'espérance réelle.")
             note_tour = 1.0
         else:
-            commentaires.append(f"  • *Recommandation Système v2* : Le système conseillait **{nom_reco}**.")
-            if action != "passe" and decision_recommandee == "passe":
+            if decision_v9 != decision_recommandee:
+                commentaires.append(f"  • *Recommandation* : Système v2 conseillait **{nom_reco}** ; Grand Maître V9 préférait **{nom_v9}**.")
+            else:
+                commentaires.append(f"  • *Recommandation Système v2 / V9* : **{nom_reco}**.")
+            if action != "passe" and decision_recommandee == "passe" and decision_v9 == "passe":
                 commentaires.append(f"    -> *Prise de risque* : Surenchérir à {action_nom} manque de critères de sécurité.")
                 note_tour = 0.4
-            elif action == "passe" and decision_recommandee != "passe":
-                commentaires.append(f"    -> *Occasion manquée* : Votre jeu permettait de disputer à {nom_reco}.")
+            elif action == "passe" and (decision_recommandee != "passe" or decision_v9 != "passe"):
+                commentaires.append(f"    -> *Occasion manquée* : Votre jeu permettait de disputer à {nom_v9}.")
                 note_tour = 0.5
 
         # Coinche défensive
