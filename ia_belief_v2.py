@@ -288,6 +288,27 @@ def _tirage_pondere_sans_remplacement(candidats, nombre, tolerance):
     return choisis
 
 
+def _distance_encheres(vraies, rejouees):
+    """Distance graduée entre deux séquences d'enchères (0.0 si identiques)."""
+    dist = 0.0
+    for (j1, a1), (j2, a2) in zip(vraies, rejouees):
+        if j1 == j2 and a1 == a2:
+            continue
+        if (
+            j1 == j2
+            and isinstance(a1, tuple)
+            and isinstance(a2, tuple)
+            and a1[1] == a2[1]
+        ):
+            v1 = 170 if a1[0] >= 250 else a1[0]
+            v2 = 170 if a2[0] >= 250 else a2[0]
+            dist += 0.2 + min(0.8, abs(v1 - v2) / 80.0)
+        else:
+            dist += 2.5
+    dist += 1.0 * abs(len(vraies) - len(rejouees))
+    return dist
+
+
 def imaginer_hybride_v5(
     main,
     joueur,
@@ -345,53 +366,31 @@ def imaginer_hybride_v5(
         for player, card in played_history:
             start_hands[player].append(card)
         replayed = rejouer_encheres(start_hands, donneur, regles)
-        difference = nb_differences(encheres, replayed)
+        difference = _distance_encheres(encheres, replayed)
         uniques[signature] = (signature, world, difference)
 
     candidates = list(uniques.values())
     if not candidates:
         raise RuntimeError("Belief v2 n'a généré aucun monde candidat.")
-    exact = [candidate for candidate in candidates if candidate[2] == 0]
-    if len(exact) >= nb_mondes:
-        selected = _tirage_pondere_sans_remplacement(
-            exact, nb_mondes, tolerance
-        )
-    else:
-        selected = list(exact)
-        remaining = [
-            candidate for candidate in candidates if candidate[2] != 0
-        ]
-        selected.extend(
-            _tirage_pondere_sans_remplacement(
-                remaining, nb_mondes - len(selected), tolerance
-            )
-        )
 
-    if len(selected) < nb_mondes:
-        weights = [tolerance ** difference for _, _, difference in candidates]
-        if not any(weights):
-            best_difference = min(
-                difference for _, _, difference in candidates
-            )
-            best = [
-                candidate for candidate in candidates
-                if candidate[2] == best_difference
-            ]
-            selected.extend(
-                random.choices(
-                    best,
-                    weights=[1.0] * len(best),
-                    k=nb_mondes - len(selected),
-                )
-            )
-        else:
-            selected.extend(
-                random.choices(
-                    candidates,
-                    weights=weights,
-                    k=nb_mondes - len(selected),
-                )
-            )
+    # 1. Si au moins 10 mondes sont 100 % exacts (d == 0) : 0 % poubelle, 0 doublon !
+    exact = [c for c in candidates if c[2] == 0.0]
+    if len(exact) >= 10:
+        if len(exact) > nb_mondes:
+            exact = random.sample(exact, nb_mondes)
+        return [world for _, world, _ in exact]
+
+    # 2. Sinon (enchère rare, humain hors-système, combat V9) :
+    #    Importance Sampling sur les mondes proches de min_dist uniquement.
+    min_dist = min(c[2] for c in candidates)
+    proches = [c for c in candidates if c[2] <= min_dist + 2.0]
+    poids = [tolerance ** (c[2] - min_dist) for c in proches]
+    if not any(poids):
+        best = [c for c in proches if c[2] == min_dist]
+        selected = random.choices(best, k=nb_mondes)
+    else:
+        selected = random.choices(proches, weights=poids, k=nb_mondes)
+
     return [world for _, world, _ in selected]
 
 
