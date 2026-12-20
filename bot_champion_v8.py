@@ -2,6 +2,10 @@
 
 import logging
 import os
+import random
+from contraintes_jeu import tirer_mondes_contraints
+from detective_v3 import nb_differences, rejouer_encheres
+from moteur import COULEURS, RANGS
 import subprocess
 import threading
 from functools import lru_cache
@@ -68,6 +72,67 @@ def _solveur_pour(atout, regles):
             _SOLVER_CACHE[key] = solveur
     return solveur
 
+def _imaginer_pour_encheres(
+    main, joueur, encheres, contrat_ref, regles, nb_mondes=40, facteur_pool=4
+):
+    """Échantillonneur exact dédié aux enchères (filtre strict sur le préfixe déjà joué)."""
+    inconnues = [(r, c) for c in COULEURS for r in RANGS if (r, c) not in main]
+    autres = [(joueur + k) % 4 for k in (1, 2, 3)]
+
+    def _tirage_uniforme():
+        paquet = list(inconnues)
+        random.shuffle(paquet)
+        mains = [None] * 4
+        mains[joueur] = list(main)
+        for idx, p in enumerate(autres):
+            mains[p] = paquet[idx * 8:(idx + 1) * 8]
+        return mains
+
+    # Cas 1 : 1er à parler (aucune enchère passée) -> uniforme pur exact
+    if not encheres:
+        return [_tirage_uniforme() for _ in range(nb_mondes)]
+
+    donneur = (encheres[0][0] - 1) % 4
+    n_pref = len(encheres)
+    que_des_passes = all(dec == "passe" for _, dec in encheres)
+
+    # Cas 2 : uniquement des passes -> uniforme filtré sur le préfixe exact
+    if que_des_passes:
+        exacts = []
+        fallback = []
+        for _ in range(nb_mondes * 15):
+            m = _tirage_uniforme()
+            rej = rejouer_encheres(m, donneur, regles)[:n_pref]
+            d = nb_differences(encheres, rej)
+            if d == 0:
+                exacts.append(m)
+                if len(exacts) >= nb_mondes:
+                    return exacts
+            else:
+                fallback.append((d, m))
+        fallback.sort(key=lambda item: item[0])
+        return exacts + [m for _, m in fallback[:nb_mondes - len(exacts)]]
+
+    # Cas 3 : enchères déjà ouvertes -> Belief v2 (hors Capot 250) + filtre sur le préfixe exact
+    contrat_belief = dict(contrat_ref)
+    if contrat_belief.get("capot") or contrat_belief.get("valeur", 0) > 160:
+        contrat_belief["capot"] = False
+        contrat_belief["valeur"] = 140
+    detector = _get_detecteur_belief_v2(_BELIEF_V2_MODEL)
+    probs, _ = detector.predire(
+        main, [], [], encheres, contrat_belief, joueur, regles
+    )
+    pool = tirer_mondes_contraints(
+        main, joueur, [], contrat_belief["atout"], regles, probs,
+        nb_mondes=nb_mondes * facteur_pool,
+    )
+    scored = []
+    for m in pool:
+        rej = rejouer_encheres(m, donneur, regles)[:n_pref]
+        scored.append((nb_differences(encheres, rej), m))
+    scored.sort(key=lambda item: item[0])
+    return [m for _, m in scored[:nb_mondes]]
+
 
 def _evaluer_contrat_v8(
     main,
@@ -82,18 +147,11 @@ def _evaluer_contrat_v8(
     """Evaluate an auction contract with Belief v2 worlds and V2 rollouts."""
     premier = encheres[0][0] if encheres else joueur
     if mondes is None:
-        mondes = imaginer_hybride_v5(
-            main,
-            joueur,
-            [],
-            [],
-            encheres,
-            contrat_candidat,
-            regles,
-            nb_mondes=nb_mondes,
-            facteur_pool=facteur_pool,
-            fichier_belief_v2=_BELIEF_V2_MODEL,
+        mondes = _imaginer_pour_encheres(
+            main, joueur, encheres, contrat_candidat, regles,
+            nb_mondes=nb_mondes, facteur_pool=facteur_pool,
         )
+
     if not mondes:
         raise RuntimeError("Belief v2 n'a généré aucun monde pour l'enchère.")
 
@@ -380,18 +438,12 @@ class BotChampionV8(BotMCIAv6):
                     "capot": False,
                 }
                 auctions = list(self.encheres or [])
-                capot_worlds = imaginer_hybride_v5(
-                    main,
-                    joueur,
-                    [],
-                    [],
-                    auctions,
-                    capot_contract,
-                    regles,
+                capot_worlds = _imaginer_pour_encheres(
+                    main, joueur, auctions, normal_contract, regles,
                     nb_mondes=self.nb_mondes_encheres,
                     facteur_pool=self.facteur_pool_encheres,
-                    fichier_belief_v2=_BELIEF_V2_MODEL,
                 )
+
                 capot_rate, capot_margin = _evaluer_contrat_v8(
                     main,
                     joueur,
@@ -586,4 +638,25 @@ class BotChampionV8(BotMCIAv6):
             raise RuntimeError(
                 "Le solveur CPP a renvoyé un nombre de scores invalide."
             )
+        meilleur_score = max(scores)
+
+        # Départage anti-squeeze : à l'entame, si les adversaires n'ont plus d'atout,
+        # préférer une carte hors atout strictement à égalité (<= 0.5 pt) plutôt que
+        # de dérouler ses atouts maîtres et forcer le partenaire à défausser à l'aveugle.
+        if not pli and joueur % 2 == camp_attaquant:
+            adv_1, adv_2 = (joueur + 1) % 4, (joueur + 3) % 4
+            adv_ont_atout = any(
+                any(card[1] == atout for card in world[p])
+                for world in mondes
+                for p in (adv_1, adv_2)
+            )
+            if not adv_ont_atout:
+                hors_atout_egaux = [
+                    (c, s) for c, s in zip(jouables, scores)
+                    if c[1] != atout and (meilleur_score - s) <= 0.01
+                ]
+                if hors_atout_egaux:
+                    return max(hors_atout_egaux, key=lambda entry: entry[1])[0]
+
         return jouables[max(range(len(scores)), key=scores.__getitem__)]
+
