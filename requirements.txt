@@ -1,5 +1,0 @@
-flask
-torch
-numpy
-gunicorn
-python-docx

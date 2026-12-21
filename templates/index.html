@@ -323,6 +323,7 @@
         #replay-bar { position: absolute; bottom: 185px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.92); padding: 6px 16px; border-radius: 20px; display: none; gap: 10px; align-items: center; border: 1.5px solid #ffd166; z-index: 35; font-size: 13px; box-shadow: 0 4px 15px rgba(0,0,0,0.6); }
 
 
+        .mode-replay #last-trick-widget { display: none !important; }
         #replay-bar button { padding: 4px 10px; font-size: 12px; background: #2ec4b6; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
 
         /* CARTES DU JOUEUR (GRANDES & SURVOL FLUIDE) */
@@ -735,7 +736,32 @@
                 white-space: nowrap;
             }
             #replay-bar button { padding: 3px 6px; font-size: 10px; }
-            .mode-replay #replay-bar { right: calc(min(38vw, 330px) + 4px); }
+            /* Replay : PLI PRÉCÉDENT masqué, barre de contrôle en bas à droite de la table (jamais sur Nord ni sur une main) */
+            .mode-replay #last-trick-widget { display: none !important; }
+            .mode-replay #replay-bar {
+                top: auto;
+                left: auto;
+                right: max(8px, env(safe-area-inset-right));
+                bottom: max(6px, env(safe-area-inset-bottom));
+                width: 92px;
+                max-width: 92px;
+                flex-wrap: wrap;
+                justify-content: center;
+                white-space: normal;
+                gap: 3px;
+                padding: 4px;
+                border-radius: 12px;
+                z-index: 62;
+            }
+            .mode-replay #replay-bar > span { flex: 1 0 100%; text-align: center; }
+            .mode-replay #replay-bar button { min-height: 28px; }
+            /* Pli central du replay : cartes réduites, Ouest/Est rapprochés du centre pour ne pas couvrir les mains ouvertes */
+            .mode-replay #center-trick {
+                --tc-h: clamp(50px, 16dvh, 68px);
+                width: clamp(150px, 26vw, 230px);
+            }
+            .mode-replay #center-trick .pos-west { left: 16%; }
+            .mode-replay #center-trick .pos-east { right: 16%; }
             #professor-panel {
                 padding-top: max(10px, env(safe-area-inset-top));
                 padding-bottom: max(10px, env(safe-area-inset-bottom));
@@ -1180,7 +1206,7 @@
         </div>
 
         <div id="replay-bar">
-            <span>Pli <b id="replay-num">1</b>/8</span>
+            <span id="replay-label">Pli <b id="replay-num">1</b>/8</span>
             <button onclick="changerPliReplay(-1)">◀</button>
             <button onclick="changerPliReplay(1)">▶</button>
             <button style="background:#e63946; color:#fff;" onclick="quitterReplay()">✕ Quitter l'analyse</button>
@@ -1988,10 +2014,11 @@
                     `;
                 });
 
-                if (pliSelectionne !== null && etatJeu.debrief_carte[pliSelectionne]) {
+                // Le replay démarre sur l'état 0/8 (mains de départ) ; -1 = état de départ conservé
+                if (pliSelectionne === null || pliSelectionne === -1) {
+                    afficherEtatDepartReplay();
+                } else if (etatJeu.debrief_carte[pliSelectionne]) {
                     afficherDetailPli(pliSelectionne);
-                } else if (etatJeu.debrief_carte.length > 0 && pliSelectionne === null) {
-                    afficherDetailPli(0);
                 }
 
                 // Si le match est terminé, on prépare le contenu du modal mais on ne l'affiche QUE sur clic du joueur !
@@ -2184,6 +2211,28 @@
             }
         }
 
+        // Replay 0/8 : les 4 mains de départ complètes (8 cartes), tapis central vide
+        function afficherEtatDepartReplay() {
+            pliSelectionne = -1;
+            indexReplayPli = -1;
+            dernierPliCle = "";
+
+            document.querySelectorAll('.trick-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('replay-label').innerHTML = 'Départ <b>0</b>/8';
+
+            afficherPliSurTapis([], null, true);
+            afficherMainsAuPli(0);
+
+            const encheresTxt = (etatJeu.encheres || []).map(([nom, d]) => `<b>${nom.replace(' (Sud)', '').replace(' (Nord)', '')}</b> : ${d}`).join(' · ');
+            const detailCard = document.getElementById('trick-detail-card');
+            detailCard.style.display = 'block';
+            detailCard.innerHTML = `
+                <div style="font-weight:bold; font-size:12px; margin-bottom:3px; color:#ffd166;">Mains de départ (0/8)</div>
+                <div style="font-size:11px; line-height:1.3;">Les quatre jeux sont ouverts, aucun pli n'a encore été joué. Utilisez ▶ pour dérouler la donne pli par pli.</div>
+                ${encheresTxt ? `<div style="font-size:11px; color:#adb5bd; margin-top:4px;">Enchères : ${encheresTxt}</div>` : ''}
+            `;
+        }
+
         function afficherDetailPli(idx) {
             pliSelectionne = idx;
             indexReplayPli = idx;
@@ -2193,7 +2242,7 @@
             detailCard.style.display = 'block';
 
             document.querySelectorAll('.trick-btn').forEach((btn, i) => btn.classList.toggle('active', i === idx));
-            document.getElementById('replay-num').innerText = idx + 1;
+            document.getElementById('replay-label').innerHTML = `Pli <b id="replay-num">${idx + 1}</b>/8`;
 
             if (etatJeu.historique_plis && etatJeu.historique_plis[idx]) {
                 const h = etatJeu.historique_plis[idx];
@@ -2242,8 +2291,11 @@
 
         function changerPliReplay(delta) {
             if (!etatJeu.historique_plis) return;
-            let nouv = (indexReplayPli === null ? 0 : indexReplayPli) + delta;
-            if (nouv >= 0 && nouv < etatJeu.historique_plis.length) {
+            const courant = (indexReplayPli === null ? -1 : indexReplayPli);
+            const nouv = Math.max(courant + delta, -1);
+            if (nouv === -1) {
+                afficherEtatDepartReplay();
+            } else if (nouv < Math.min(etatJeu.historique_plis.length, etatJeu.debrief_carte.length)) {
                 afficherDetailPli(nouv);
             }
         }
