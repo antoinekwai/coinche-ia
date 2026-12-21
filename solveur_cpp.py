@@ -111,6 +111,16 @@ def _GET_LIB():
                     ctypes.c_int, ctypes.c_int, ctypes.c_int, ll_ptr,
                 ]
                 library.cpp_minimax_contrat.restype = ctypes.c_int
+                library.cpp_capot_exact.argtypes = [
+                    uint32_ptr, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                    ctypes.c_int, ctypes.c_int, ll_ptr,
+                ]
+                library.cpp_capot_exact.restype = ctypes.c_int
+                library.cpp_taux_capot_mondes.argtypes = [
+                    ctypes.c_int, uint32_ptr, ctypes.c_int, ctypes.c_int,
+                    ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                ]
+                library.cpp_taux_capot_mondes.restype = ctypes.c_double
                 library.cpp_evaluer_coups_mondes.argtypes = [
                     ctypes.c_int, uint32_ptr, int_ptr, int_ptr, ctypes.c_int,
                     ctypes.c_int, ctypes.c_int, int_ptr, ctypes.c_int,
@@ -181,6 +191,37 @@ class SolveurExactCPP:
         )
         self.noeuds_visites = nodes.value
         return result
+
+    def capot_exact(self, mains, premier, camp_att):
+        if len(mains) != 4:
+            raise ValueError("Une position doit avoir exactement 4 mains")
+        masks = (ctypes.c_uint32 * 4)(
+            *(main_vers_bitboard(main) for main in mains)
+        )
+        nodes = ctypes.c_longlong()
+        _, monter, couper = self._rules_args()
+        result = self._lib.cpp_capot_exact(
+            masks, int(premier), self.atout, int(camp_att),
+            monter, couper, ctypes.byref(nodes),
+        )
+        self.noeuds_visites = nodes.value
+        return bool(result)
+
+    def taux_capot_mondes(self, mondes_mains, premier, camp_att):
+        worlds = list(mondes_mains)
+        if not worlds:
+            raise ValueError("Il faut au moins un monde pour calculer un taux")
+        flat_hands = []
+        for world in worlds:
+            if len(world) != 4:
+                raise ValueError("Chaque monde doit contenir exactement 4 mains")
+            flat_hands.extend(main_vers_bitboard(hand) for hand in world)
+        world_array = (ctypes.c_uint32 * len(flat_hands))(*flat_hands)
+        _, monter, couper = self._rules_args()
+        return self._lib.cpp_taux_capot_mondes(
+            len(worlds), world_array, int(premier), self.atout,
+            int(camp_att), monter, couper,
+        )
 
     def evaluer_coups_mondes(
         self, mondes_mains, pli, premier, joueur_actif, coups_candidats,

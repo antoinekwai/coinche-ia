@@ -360,6 +360,109 @@ struct Search {
     }
 };
 
+struct CapotSearch {
+    Rules rules;
+    int attacking_team = 0;
+    long long nodes = 0;
+
+    int solve(std::array<uint32_t, 4>& hands, Trick& trick, int leader) {
+        ++nodes;
+        if (trick.length == 4) {
+            const int winner = trick_winner(trick, rules.trump);
+            if ((winner & 1) != attacking_team) return 0;
+            if (count_cards(hands) == 0) return 1;
+            Trick empty;
+            return solve(hands, empty, winner);
+        }
+
+        const bool at_trick_start = trick.length == 0;
+        const uint64_t key = at_trick_start
+            ? position_hash(hands, leader, nullptr)
+            : 0;
+        TTEntry* entry = at_trick_start
+            ? &g_table[key & (kTableSize - 1)]
+            : nullptr;
+        if (entry && entry->generation == g_generation && entry->key == key) {
+            return entry->score != 0;
+        }
+
+        const int player = (leader + trick.length) & 3;
+        uint32_t moves = legal_moves(hands, trick, player, rules);
+        moves = prune_equivalent_moves(moves, hands, trick, player, rules.trump);
+        if (moves == 0) return 0;
+
+        int ordered[kCards];
+        int move_count = 0;
+        const int lead_suit = trick.length ? suit_of(trick.cards[0]) : -1;
+        for (int card = 0; card < kCards; ++card) {
+            if (moves & card_bit(card)) ordered[move_count++] = card;
+        }
+        const bool attacking = (player & 1) == attacking_team;
+        std::stable_sort(ordered, ordered + move_count, [&](int left, int right) {
+            const bool left_trump = suit_of(left) == rules.trump;
+            const bool right_trump = suit_of(right) == rules.trump;
+            if (attacking) {
+                if (left_trump != right_trump) return left_trump;
+                if (left_trump) {
+                    return kTrumpOrder[rank_of(left)] > kTrumpOrder[rank_of(right)];
+                }
+                const bool left_ace = rank_of(left) == 7;
+                const bool right_ace = rank_of(right) == 7;
+                if (left_ace != right_ace) return left_ace;
+                return kPlainOrder[rank_of(left)] > kPlainOrder[rank_of(right)];
+            }
+
+            if (lead_suit == rules.trump) {
+                if (left_trump != right_trump) return left_trump;
+                if (left_trump) {
+                    return kTrumpOrder[rank_of(left)] > kTrumpOrder[rank_of(right)];
+                }
+            }
+            const bool left_ace = !left_trump && rank_of(left) == 7;
+            const bool right_ace = !right_trump && rank_of(right) == 7;
+            if (left_ace != right_ace) return left_ace;
+            if (left_trump != right_trump) return left_trump;
+            if (left_trump) {
+                return kTrumpOrder[rank_of(left)] > kTrumpOrder[rank_of(right)];
+            }
+            if (lead_suit >= 0 && suit_of(left) == lead_suit &&
+                suit_of(right) != lead_suit) return true;
+            if (lead_suit >= 0 && suit_of(right) == lead_suit &&
+                suit_of(left) != lead_suit) return false;
+            return kPlainOrder[rank_of(left)] > kPlainOrder[rank_of(right)];
+        });
+
+        int result = attacking ? 0 : 1;
+        for (int i = 0; i < move_count; ++i) {
+            const int card = ordered[i];
+            hands[player] &= ~card_bit(card);
+            trick.players[trick.length] = player;
+            trick.cards[trick.length] = card;
+            ++trick.length;
+            const int child = solve(hands, trick, leader);
+            --trick.length;
+            hands[player] |= card_bit(card);
+
+            if (attacking && child) {
+                result = 1;
+                break;
+            }
+            if (!attacking && !child) {
+                result = 0;
+                break;
+            }
+        }
+
+        if (entry) {
+            entry->key = key;
+            entry->generation = g_generation;
+            entry->score = static_cast<int16_t>(result);
+            entry->flag = EXACT;
+        }
+        return result;
+    }
+};
+
 int run_solver_keep_tt(const uint32_t input_hands[4], const int trick_players[4],
                        const int trick_cards[4], int trick_length, int leader,
                        const Rules& rules, const Contract& contract,
@@ -388,6 +491,20 @@ int run_solver(const uint32_t input_hands[4], const int trick_players[4],
                               leader, rules, contract, with_contract, out_nodes);
 }
 
+int run_capot_solver(const uint32_t input_hands[4], int leader,
+                     const Rules& rules, int attacking_team,
+                     long long* out_nodes) {
+    begin_generation();
+    std::array<uint32_t, 4> hands = {
+        input_hands[0], input_hands[1], input_hands[2], input_hands[3]
+    };
+    Trick trick;
+    CapotSearch search{rules, attacking_team, 0};
+    const int result = search.solve(hands, trick, leader);
+    if (out_nodes) *out_nodes = search.nodes;
+    return result;
+}
+
 }  // namespace
 
 extern "C" int cpp_minimax(const uint32_t mains[4], const int pli_joueurs[4],
@@ -412,6 +529,28 @@ extern "C" int cpp_minimax_contrat(const uint32_t mains[4],
                             belote_att != 0, est_capot != 0, points_belote};
     return run_solver(mains, pli_joueurs, pli_cartes, pli_len, premier,
                       rules, contract, true, out_noeuds);
+}
+
+extern "C" int cpp_capot_exact(const uint32_t mains[4], int premier,
+                                int atout, int camp_att,
+                                int monter_partenaire, int couper_partenaire,
+                                long long* out_noeuds) {
+    const Rules rules{atout, 10, monter_partenaire != 0, couper_partenaire != 0};
+    return run_capot_solver(mains, premier, rules, camp_att, out_noeuds);
+}
+
+extern "C" double cpp_taux_capot_mondes(
+    int nb_mondes, const uint32_t* mondes_mains, int premier, int atout,
+    int camp_att, int monter_partenaire, int couper_partenaire) {
+    if (nb_mondes <= 0) return 0.0;
+    const Rules rules{atout, 10, monter_partenaire != 0, couper_partenaire != 0};
+    int successes = 0;
+    for (int world = 0; world < nb_mondes; ++world) {
+        successes += run_capot_solver(
+            mondes_mains + world * 4, premier, rules, camp_att, nullptr
+        );
+    }
+    return static_cast<double>(successes) / nb_mondes;
 }
 
 extern "C" void cpp_evaluer_coups_mondes(
