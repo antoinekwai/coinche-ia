@@ -300,6 +300,8 @@
         .sweep-to-west  { transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1) !important; transform: translate(-200px, -50%) scale(0.35) !important; opacity: 0 !important; }
         .sweep-to-east  { transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1) !important; transform: translate(200px, -50%) scale(0.35) !important; opacity: 0 !important; }
         .trick-card span { font-size: 10px; margin-top: 3px; background: rgba(0,0,0,0.7); padding: 1px 5px; border-radius: 4px; }
+        .trick-card .lbl-court { display: none; }
+        .trick-card .lbl-long, .trick-card .lbl-court { font-style: normal; }
 
         /* Animation de ramassage du pli vers le vainqueur */
         .sweep-to-south { transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important; transform: translate(-50%, 140px) scale(0.45) !important; opacity: 0 !important; }
@@ -420,6 +422,20 @@
             white-space: nowrap; 
         }
         select, button { padding: 7px 12px; font-size: 13px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; }
+
+        /* Pavé d'enchères tactile : couleurs directes + stepper de palier (aucun <select> natif) */
+        #zone-encheres button { min-height: 36px; pointer-events: auto; touch-action: manipulation; }
+        .bid-suits { display: flex; gap: 4px; }
+        .bid-suit { min-width: 38px; padding: 0 6px; font-size: 21px; line-height: 1; background: #f1f3f5; color: #111; border: 2px solid transparent; }
+        .bid-suit.rouge { color: #d00000; }
+        .bid-suit.actif { background: #ffd166; border-color: #fff; box-shadow: 0 0 0 2px #ffd166, 0 0 12px rgba(255, 209, 102, 0.9); }
+        .bid-suit.rouge.actif { color: #b00000; }
+        .bid-stepper { display: flex; align-items: center; gap: 2px; background: #232831; border-radius: 8px; padding: 2px; }
+        .bid-step { min-width: 36px; padding: 0 8px; font-size: 20px; line-height: 1; background: #495057; color: #fff; }
+        .bid-step:disabled { opacity: 0.35; cursor: not-allowed; }
+        #bid-valeur { min-width: 54px; text-align: center; font-weight: 800; font-size: 16px; color: #ffd166; font-variant-numeric: tabular-nums; }
+        #zone-encheres.surcoinche .bid-normal { display: none; }
+        #btn-ok:disabled { opacity: 0.4; cursor: not-allowed; }
         button.btn-primary { background: #ffd166; color: #111; }
         button.btn-secondary { background: #495057; color: #fff; }
         button.btn-danger { background: #e63946; color: #fff; }
@@ -609,15 +625,6 @@
                 margin-top: -28px;
             }
             .hand-opponent-v .card-back-wrap:first-child { margin-top: 0; }
-            #center-trick {
-                width: clamp(170px, 32vw, 280px);
-                height: clamp(112px, 42dvh, 210px);
-            }
-            #center-trick .card-wrap {
-                width: clamp(35px, 8.5dvh, 47px);
-                height: clamp(51px, 12.5dvh, 68px);
-            }
-            .trick-card span { font-size: 8px; }
             .trick-winner-banner { font-size: 9px; padding: 2px 6px; }
             #area-south {
                 flex: 0 0 auto;
@@ -641,27 +648,27 @@
             #hand-south .card-wrap.playable { transform: translateY(-4px); }
             #hand-south .card-wrap.playable:hover { transform: translateY(-7px); }
             #zone-encheres {
-                top: -38px;
+                top: -50px;
                 left: 50%;
                 width: max-content;
                 max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 10px);
                 padding: 3px 5px;
-                gap: 4px;
-                border-radius: 12px;
+                gap: 5px;
+                border-radius: 14px;
                 flex-wrap: nowrap;
                 overflow: visible;
             }
-            #zone-encheres button, #zone-encheres select {
+            #zone-encheres button {
                 min-width: 0;
-                max-width: 100%;
-                padding: 4px 6px !important;
-                font-size: 10px !important;
+                padding: 4px 9px !important;
+                font-size: 12px !important;
                 line-height: 1.1;
                 white-space: nowrap;
             }
-            #bid-valeur { width: 66px; }
-            #bid-couleur { width: 94px; }
-            #btn-coinche { max-width: 128px !important; }
+            #zone-encheres .bid-suit { min-width: 36px; padding: 0 6px !important; font-size: 20px !important; }
+            #zone-encheres .bid-step { min-width: 34px; font-size: 18px !important; }
+            #zone-encheres #bid-valeur { min-width: 50px; font-size: 15px; }
+            #btn-coinche { max-width: 140px !important; }
             .mode-replay #table-container {
                 flex: 1 1 auto;
                 width: auto;
@@ -837,11 +844,11 @@
                 pointer-events: auto;
                 touch-action: manipulation;
             }
-            #zone-encheres button, #zone-encheres select,
+            #zone-encheres button,
             #btn-coinche {
                 position: relative;
                 z-index: 60;
-                min-height: 34px;
+                min-height: 36px;
                 pointer-events: auto;
                 touch-action: manipulation;
             }
@@ -852,7 +859,7 @@
             #hand-south .card-wrap.playable,
             #zone-encheres, #zone-encheres *,
             #cut-controls, #cut-controls *, #last-trick-widget,
-            #replay-bar, #replay-bar *, button, select {
+            #replay-bar, #replay-bar *, button {
                 pointer-events: auto;
                 touch-action: manipulation;
             }
@@ -870,30 +877,31 @@
             }
 
             #area-north {
-                flex: 0 0 34px;
+                flex: 0 0 42px;
                 flex-direction: row;
                 justify-content: center;
-                gap: 8px;
+                align-items: center;
+                gap: 10px;
                 width: 100%;
-                height: 34px;
+                height: 42px;
                 overflow: visible;
             }
             #area-north .player-header {
                 margin: 0;
                 gap: 4px;
             }
-            #area-north .player-name { padding: 2px 6px; font-size: 9px; }
-            #area-north .dealer-chip { width: 18px; height: 18px; font-size: 9px; }
+            #area-north .player-name { padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+            #area-north .dealer-chip { width: 20px; height: 20px; font-size: 10px; }
             #area-north .hand {
                 width: auto;
-                height: 28px;
-                min-height: 28px;
+                height: 38px;
+                min-height: 38px;
                 padding: 0;
             }
             #hand-north .card-back-wrap {
-                width: 22px;
-                height: 28px;
-                margin-left: -15px;
+                width: 27px;
+                height: 38px;
+                margin-left: -18px;
             }
             #hand-north .card-back-wrap:first-child { margin-left: 0; }
 
@@ -901,31 +909,69 @@
                 position: absolute;
                 top: 50%;
                 z-index: 2;
-                width: clamp(38px, 7vw, 58px);
-                min-width: clamp(38px, 7vw, 58px);
+                width: clamp(52px, 8vw, 68px);
+                min-width: clamp(52px, 8vw, 68px);
                 transform: translateY(-50%);
             }
             #area-west { left: max(12px, env(safe-area-inset-left)); }
             #area-east { right: max(12px, env(safe-area-inset-right)); }
             #area-west .player-header, #area-east .player-header { margin-bottom: 3px; }
             #area-west .player-name, #area-east .player-name {
-                max-width: 100%;
-                padding: 2px 5px;
-                font-size: 9px;
+                padding: 3px 10px;
+                font-size: 12px;
                 white-space: nowrap;
             }
+            .hand-opponent-v {
+                --bw: clamp(36px, 10dvh, 42px);
+                --bh: calc(var(--bw) * 1.4);
+            }
             .hand-opponent-v .card-back-wrap {
-                width: 24px;
-                height: 34px;
-                margin-top: clamp(-28px, -7dvh, -20px);
+                width: var(--bw);
+                height: var(--bh);
+                margin-top: calc(var(--bh) * -0.84);
             }
             .hand-opponent-v .card-back-wrap:first-child { margin-top: 0; }
 
-            #center-trick .card-wrap {
-                width: auto;
-                height: clamp(64px, 21dvh, 92px);
-                aspect-ratio: 5 / 7;
+            /* PLI CENTRAL : LOSANGE STRICT (Nord haut, Ouest gauche, Est droite, Sud bas) */
+            #center-trick {
+                --tc-h: clamp(72px, 23dvh, 98px);
+                top: 0;
+                bottom: -20px; /* déborde dans l'entête vide de la zone Sud */
+                left: 50%;
+                width: clamp(250px, 50vw, 460px);
+                height: auto;
+                transform: translateX(-50%);
+                border-radius: 24px;
+                container-type: size;
             }
+            @supports (height: 1cqh) {
+                /* Nord + Sud + 2 étiquettes doivent toujours tenir dans la hauteur du tapis */
+                #center-trick { --tc-h: min(clamp(72px, 23dvh, 98px), calc((100cqh - 28px) / 2)); }
+            }
+            #center-trick .trick-card {
+                width: calc(var(--tc-h) * 5 / 7);
+                align-items: center;
+            }
+            #center-trick .trick-card > div:first-child { width: 100%; }
+            #center-trick .card-wrap {
+                width: 100%;
+                height: var(--tc-h);
+                aspect-ratio: 5 / 7;
+                margin: 0;
+            }
+            #center-trick .trick-card span {
+                font-size: 8px;
+                margin-top: 2px;
+                padding: 1px 4px;
+                white-space: nowrap;
+            }
+            #center-trick .pos-north { top: 0; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
+            #center-trick .pos-south { bottom: 0; top: auto; left: 50%; right: auto; transform: translateX(-50%); }
+            #center-trick .pos-west  { left: 16%; right: auto; top: 50%; bottom: auto; transform: translateY(-50%); }
+            #center-trick .pos-east  { right: 16%; left: auto; top: 50%; bottom: auto; transform: translateY(-50%); }
+            #center-trick .trick-winner-banner { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+            .trick-card .lbl-long { display: none; }
+            .trick-card .lbl-court { display: inline; }
             #area-south {
                 flex: 0 0 auto;
                 height: clamp(118px, 38dvh, 150px);
@@ -1171,13 +1217,19 @@
             <div id="bubble-0" class="bubble" style="display:none;"></div>
             
             <div id="zone-encheres" class="bid-controls" style="display: none;">
-                <button class="btn-secondary" onclick="actionEnchere('passe')">Passe</button>
-                <select id="bid-valeur"></select>
-                <select id="bid-couleur">
-                    <option value="♠">♠ Pique</option><option value="♥">♥ Cœur</option>
-                    <option value="♦">♦ Carreau</option><option value="♣">♣ Trèfle</option>
-                </select>
-                <button class="btn-primary" onclick="validerEnchere()">OK</button>
+                <button class="btn-secondary" id="btn-passe" onclick="actionEnchere('passe')">Passe</button>
+                <div class="bid-suits bid-normal" role="group" aria-label="Couleur">
+                    <button type="button" class="bid-suit" data-coul="♠" onclick="choisirCouleurEnchere('♠')" aria-label="Pique">♠</button>
+                    <button type="button" class="bid-suit rouge" data-coul="♥" onclick="choisirCouleurEnchere('♥')" aria-label="Cœur">♥</button>
+                    <button type="button" class="bid-suit rouge" data-coul="♦" onclick="choisirCouleurEnchere('♦')" aria-label="Carreau">♦</button>
+                    <button type="button" class="bid-suit" data-coul="♣" onclick="choisirCouleurEnchere('♣')" aria-label="Trèfle">♣</button>
+                </div>
+                <div class="bid-stepper bid-normal" role="group" aria-label="Palier">
+                    <button type="button" class="bid-step" id="bid-moins" onclick="changerPalierEnchere(-1)" aria-label="Palier inférieur">−</button>
+                    <span id="bid-valeur">80</span>
+                    <button type="button" class="bid-step" id="bid-plus" onclick="changerPalierEnchere(1)" aria-label="Palier supérieur">+</button>
+                </div>
+                <button class="btn-primary bid-normal" id="btn-ok" onclick="validerEnchere()">OK</button>
                 <button class="btn-danger" id="btn-coinche" onclick="actionCoincheOuSurcoinche()">Coinche</button>
 
             </div>
@@ -1698,52 +1750,36 @@
             const bidControls = document.getElementById('zone-encheres');
             if (etatJeu.etat === 'annonces' && etatJeu.tour === 0) {
                 bidControls.style.display = 'flex';
-                const btnPasse = bidControls.querySelector('.btn-secondary');
+                const btnPasse = document.getElementById('btn-passe');
                 const btnC = document.getElementById('btn-coinche');
-                const selectVal = document.getElementById('bid-valeur');
-                const selectCoul = document.getElementById('bid-couleur');
-                const btnOk = bidControls.querySelector('.btn-primary');
 
                 const estCoinche = (etatJeu.contrat && etatJeu.contrat.coinche === 1);
                 const campPreneur = etatJeu.contrat ? (etatJeu.contrat.joueur % 2) : null;
+                const surcoinche = (estCoinche && campPreneur === 0);
 
                 // Neutraliser toute animation mobile parasite
                 btnC.style.animation = 'none';
                 btnC.style.transform = 'none';
 
-                if (estCoinche && campPreneur === 0) {
+                bidControls.classList.toggle('surcoinche', surcoinche);
+
+                if (surcoinche) {
                     // CAS 1 : SURCOINCHE — Interface épurée à 2 gros boutons fixes
-                    if (btnPasse) {
-                        btnPasse.innerText = '✋ Passe (x2)';
-                        btnPasse.style.padding = '8px 16px';
-                    }
-                    if (selectVal) selectVal.style.display = 'none';
-                    if (selectCoul) selectCoul.style.display = 'none';
-                    if (btnOk) btnOk.style.display = 'none';
+                    if (btnPasse) btnPasse.innerText = '✋ Passe (x2)';
 
                     btnC.style.display = 'inline-block';
-                    btnC.innerText = '💣 SURCOINCHE ! (x3)';
+                    btnC.innerText = '⚡ Surcoinche (x3)';
                     btnC.disabled = false;
                     btnC.style.background = '#e63946';
-                    btnC.style.padding = '8px 20px';
-                    btnC.style.fontSize = '14px';
                     btnC.style.fontWeight = 'bold';
                     btnC.style.boxShadow = '0 0 15px rgba(230, 57, 70, 0.7)';
                 } else {
                     // CAS 2 : ENCHÈRES NORMALES
-                    if (btnPasse) {
-                        btnPasse.innerText = 'Passe';
-                        btnPasse.style.padding = '7px 12px';
-                    }
-                    if (selectVal) selectVal.style.display = 'inline-block';
-                    if (selectCoul) selectCoul.style.display = 'inline-block';
-                    if (btnOk) btnOk.style.display = 'inline-block';
+                    if (btnPasse) btnPasse.innerText = 'Passe';
 
                     btnC.style.boxShadow = 'none';
-                    btnC.style.fontSize = '13px';
-                    btnC.style.padding = '7px 12px';
 
-                    let contratExiste = (etatJeu.contrat && typeof etatJeu.contrat.valeur === 'number');
+                    const contratExiste = (etatJeu.contrat && typeof etatJeu.contrat.valeur === 'number');
 
                     if (contratExiste && campPreneur !== 0 && !estCoinche) {
                         // Contrat adverse non coinché -> bouton Coinche normal disponible
@@ -1755,17 +1791,16 @@
                         btnC.style.display = 'none';
                     }
 
-                    let minVal = contratExiste ? (etatJeu.contrat.valeur + 10) : 80;
-                    if (selectVal && selectVal.getAttribute('data-min') !== String(minVal)) {
-                        selectVal.setAttribute('data-min', String(minVal));
-                        selectVal.innerHTML = '';
-                        for (let v = Math.max(minVal, 80); v <= 160; v += 10) {
-                            selectVal.innerHTML += `<option value="${v}">${v}</option>`;
-                        }
-                        if (minVal <= 250) {
-                            selectVal.innerHTML += `<option value="250">Capot (250)</option>`;
-                        }
+                    // Paliers légaux : min..160 puis Capot ; remis au minimum quand le contrat change
+                    const minVal = contratExiste ? (etatJeu.contrat.valeur + 10) : 80;
+                    if (bidMinCourant !== minVal) {
+                        bidMinCourant = minVal;
+                        bidPaliers = [];
+                        for (let v = Math.max(minVal, 80); v <= 160; v += 10) bidPaliers.push(v);
+                        if (minVal <= 250) bidPaliers.push(250);
+                        bidIdx = 0;
                     }
+                    majPaveEnchere();
                 }
             } else {
                 bidControls.style.display = 'none';
@@ -2019,6 +2054,12 @@
             nouvelleDonne();
         }
 
+        // Étiquette sous la carte jouée : nom complet (desktop) / nom court (mobile paysage)
+        function etiquettePli(nom) {
+            const court = nom.includes('Sud') ? 'Vous' : nom.includes('Nord') ? 'Nord' : nom;
+            return `<span><i class="lbl-long">${nom}</i><i class="lbl-court">${court}</i></span>`;
+        }
+
         function afficherPliSurTapis(cartesPli, infoTermine, isReplay=false) {
             const clePli = JSON.stringify(cartesPli) + (infoTermine ? infoTermine.gagnant : '') + String(isReplay);
             if (clePli === dernierPliCle) return;
@@ -2062,7 +2103,7 @@
                         ${orderBadge}
                         ${renderCardHTML(r, c)}
                     </div>
-                    <span>${nom}</span>
+                    ${etiquettePli(nom)}
                 `;
                 center.appendChild(wrapper);
             });
@@ -2248,10 +2289,39 @@
             await actualiser();
         }
 
+        // Pavé d'enchères tactile (état local : couleur choisie, paliers légaux, palier courant)
+        let bidCouleur = '♠';
+        let bidPaliers = [];
+        let bidIdx = 0;
+        let bidMinCourant = null;
+
+        function majPaveEnchere() {
+            document.querySelectorAll('#zone-encheres .bid-suit').forEach(b => {
+                const actif = (b.dataset.coul === bidCouleur);
+                b.classList.toggle('actif', actif);
+                b.setAttribute('aria-pressed', String(actif));
+            });
+            const val = bidPaliers[bidIdx];
+            document.getElementById('bid-valeur').innerText = (val === undefined) ? '—' : (val === 250 ? 'Capot' : String(val));
+            document.getElementById('bid-moins').disabled = (bidIdx <= 0);
+            document.getElementById('bid-plus').disabled = (bidIdx >= bidPaliers.length - 1);
+            document.getElementById('btn-ok').disabled = (val === undefined);
+        }
+
+        function choisirCouleurEnchere(coul) {
+            bidCouleur = coul;
+            majPaveEnchere();
+        }
+
+        function changerPalierEnchere(delta) {
+            bidIdx = Math.min(Math.max(bidIdx + delta, 0), Math.max(bidPaliers.length - 1, 0));
+            majPaveEnchere();
+        }
+
         function validerEnchere() {
-            const val = document.getElementById('bid-valeur').value;
-            const coul = document.getElementById('bid-couleur').value;
-            actionEnchere([val, coul]);
+            const val = bidPaliers[bidIdx];
+            if (val === undefined) return;
+            actionEnchere([String(val), bidCouleur]);
         }
 
         async function jouerCarte(rang, couleur) {
@@ -2278,7 +2348,7 @@
                 wrapper.setAttribute('data-j', '0');
                 wrapper.innerHTML = `
                     <div style="position:relative;">${renderCardHTML(rang, couleur)}</div>
-                    <span>Vous (Sud)</span>
+                    ${etiquettePli('Vous (Sud)')}
                 `;
                 center.appendChild(wrapper);
             }
