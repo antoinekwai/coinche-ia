@@ -1,11 +1,4 @@
-"""
-professeur_v2.py
-MODULE PÉDAGOGIQUE OFFICIEL COINCHE IA (Novembre 2026) :
-1. Jeu de la carte : Pli 1–2 alignés sur BotChampionV8 (Pli1Pro + Garde-Fou v2,
-   puis Pli2Pro); simulations neuronales V2 du Professeur pour les plis suivants.
-2. Diagnostics tactiques précis (As-10, atout au preneur, don de points, timing de purge).
-3. Enchères : évaluation par rapport à la grille officielle du Système v2 et à la formule de coinche.
-"""
+"""Outils de conseils pédagogiques pour les enchères et le jeu de la carte."""
 import random
 from pathlib import Path
 import numpy as np
@@ -25,8 +18,7 @@ from ia_encheres_pro import (
 )
 
 
-# Les plis 1 et 2 suivent directement les politiques V8; les simulations
-# V2 du Professeur restent utilisées pour les plis suivants.
+# Les deux premiers plis utilisent les évaluations rapides; les suivants sont simulés.
 _ROOT = Path(__file__).resolve().parent
 _PROF_BOT = BotMCIAv6(
     nb_simulations=25,
@@ -36,84 +28,17 @@ _PROF_BOT_V8 = BotChampionV8()
 
 
 def diagnostiquer_erreur_carte(c_jouee, top_c, jouables, main, pli, contrat, joueur, historique, sont_equiv, ecart_proba, ecart_pts):
-    """Génère un diagnostic tactique rigoureux et pédagogique."""
-    atout = contrat["atout"]
-    attaque = (contrat["joueur"] % 2 == joueur % 2)
-    partenaire = (joueur + 2) % 4
-    est_preneur = (contrat["joueur"] == joueur)
-    est_partenaire_preneur = (attaque and not est_preneur)
-    
-    pts_jouee = points(c_jouee, atout)
-    pts_top = points(top_c, atout)
-
-    # 1. CAS DU MEILLEUR COUP, COUP ÉQUIVALENT OU DANS LA MARGE D'EXCELLENCE (<= 8%)
+    """Return a short explanation of the difference from the recommended card."""
+    del jouables, main, pli, contrat, joueur, historique
     if c_jouee == top_c or sont_equiv or ecart_proba <= 0.08:
-        if len(pli) == 0 and est_preneur and c_jouee[0] == "V" and c_jouee[1] == atout:
-            return "Entame d'école : en tant que preneur, purger au Valet maître désarme immédiatement la défense."
-        if len(pli) == 0 and est_partenaire_preneur and c_jouee[1] == atout:
-            return "Excellent jeu d'équipe : jouer atout vers votre preneur lui donne la main et purge les adversaires."
-        if sont_equiv and c_jouee != top_c:
-            return f"Coup équivalent. Vous possédez des cartes consécutives équivalentes ({c_jouee[0]} et {top_c[0]} de {c_jouee[1]}). Jouer l'une ou l'autre est identique en levée."
-        return "Choix optimal. Votre décision maximise les chances de réussite du contrat."
-
-    if sont_equiv and c_jouee != top_c:
-        return f"Coup équivalent. Vous possédez des cartes consécutives équivalentes ({c_jouee[0]} et {top_c[0]} de {c_jouee[1]}). Jouer l'une ou l'autre est identique en levée."
-
-    # 2. NON-RESPECT DE LA CONVENTION AS-10 EN ATTAQUE
-    if attaque and c_jouee[1] != atout and top_c[1] != atout and c_jouee[1] == top_c[1]:
-        if c_jouee[0] == "10" and top_c[0] == "A" and ("A", c_jouee[1]) in main:
-            return f"Convention As-10 manquée : sur pli garanti, défaussez impérativement votre As de {c_jouee[1]} pour signaler à votre partenaire que votre 10 est maître derrière !"
-
-    # 3. ERREURS À L'ENTAME (Pli vide)
-    if len(pli) == 0:
-        # Partenaire du preneur qui a de l'atout mais joue une couleur annexe
-        if est_partenaire_preneur and top_c[1] == atout and c_jouee[1] != atout:
-            return f"Votre partenaire est preneur : la doctrine commande de lui jouer atout ({top_c[0]}{top_c[1]}) pour lui donner la main et faire tomber les atouts adverses !"
-        # Preneur qui oublie de purger
-        if est_preneur and top_c[1] == atout and c_jouee[1] != atout:
-            return f"Purger les atouts avec {top_c[0]}{top_c[1]} était prioritaire pour neutraliser les coupes adverses avant d'attaquer vos couleurs franches."
-        # Encaisser un As extérieur
-        if top_c[0] == "A" and top_c[1] != atout and c_jouee[0] != "A":
-            return f"Encaisser votre As de {top_c[1]} dès l'entame sécurise une levée nette (+11 pts) avant que la défense ne puisse couper."
-
-    # 4. ERREURS EN COURS DE PLI
-    else:
-        maitre_actuel, carte_maitresse = gagnant_pli(pli, atout)
-        partenaire_maitre = (maitre_actuel == partenaire)
-        adversaire_maitre = not partenaire_maitre
-
-        # A. Partenaire maître
-        if partenaire_maitre:
-            # Gâcher un atout sur le maître du partenaire
-            if c_jouee[1] == atout and top_c[1] != atout:
-                return f"Votre partenaire tient déjà le pli avec {carte_maitresse[0]}{carte_maitresse[1]} : économisez vos atouts, défaussez une petite carte ({top_c[0]}{top_c[1]})."
-            # Oubli de charger en défense en 4e position
-            if len(pli) == 3 and not attaque and top_c[0] in ("10", "A") and c_jouee[0] not in ("10", "A"):
-                return f"En 4e position, le pli de votre partenaire est 100 % garanti : chargez votre {top_c[0]}{top_c[1]} pour empocher des points précieux pour le camp !"
-
-        # B. Adversaire maître
-        if adversaire_maitre:
-            # Couper manqué
-            pli_virtuel = list(pli) + [(joueur, top_c)]
-            top_gagne = (gagnant_pli(pli_virtuel, atout)[0] == joueur)
-            carte_jouee_gagne = (gagnant_pli(pli + [(joueur, c_jouee)], atout)[0] == joueur)
-
-            if top_gagne and not carte_jouee_gagne:
-                return f"Vous aviez l'opportunité de couper ou reprendre le pli avec {top_c[0]}{top_c[1]} pour briser l'offensive adverse."
-
-            # Don gratuit de points en 4e position sur pli perdu certain
-            if len(pli) == 3 and pts_jouee >= 10 and pts_top < pts_jouee:
-                return f"Le pli est définitivement remporté par l'adversaire : ne lui offrez pas {c_jouee[0]}{c_jouee[1]} ({pts_jouee} pts gratuits), sacrifiez une petite carte sans valeur."
-
-            # Risque de charge sur pli non garanti (en 3e position)
-            if len(pli) == 2 and pts_jouee >= 10 and pts_top < pts_jouee:
-                return f"Attention : un adversaire joue encore derrière vous ! Charger {c_jouee[0]}{c_jouee[1]} était trop risqué car le pli n'était pas garanti."
-
-    # 5. NUANCE PURE DE STATISTIQUE
-    if ecart_proba <= 0.15:
-        return f"Coup solide et tout à fait jouable. L'option {top_c[0]}{top_c[1]} apporte une légère sécurité supplémentaire sur les plis futurs (+{abs(int(ecart_pts))} pts estimés)."
-    else:
-        return f"Ligne de jeu sous-optimale : jouer {top_c[0]}{top_c[1]} offrait une bien meilleure chance de réussite du contrat (+{int(ecart_proba*100)} % de succès)."
+        return "Meilleur coup à ce stade de la donne."
+    gap = max(0, int(round(abs(ecart_pts))))
+    if gap == 0:
+        gap = int(round(ecart_proba * 100))
+    return (
+        f"Écart estimé de −{gap} pts par rapport au meilleur coup "
+        f"({top_c[0]}{top_c[1]})."
+    )
 
 
 def _evaluer_pli12_v8(
@@ -140,7 +65,7 @@ def _evaluer_pli12_v8(
     score_key = "pli1_pro" if num_pli == 1 else "pli2_pro"
     if scores is None or score_key not in scores:
         raise RuntimeError(
-            f"Les scores de la politique V8 du Pli {num_pli} sont absents."
+            f"Les évaluations du Pli {num_pli} sont absentes."
         )
 
     score_by_card = {
@@ -149,7 +74,7 @@ def _evaluer_pli12_v8(
     }
     if set(score_by_card) != set(jouables):
         raise RuntimeError(
-            f"Les cartes évaluées par V8 ne correspondent pas aux coups légaux "
+            f"Les cartes évaluées ne correspondent pas aux coups légaux "
             f"du Pli {num_pli}."
         )
 
@@ -166,20 +91,24 @@ def _evaluer_pli12_v8(
         max(score_by_card.values()) - score_by_card[carte_jouee],
     )
     if carte_jouee == top_carte or sont_equiv or regret <= 0.08:
-        apprec = ("Meilleur coup", "green", "🌟 Référence V9 suivie")
+        apprec = ("Meilleur coup", "green", "🌟 Meilleur coup")
     elif regret <= 0.16:
-        apprec = ("Solide", "blue", "👍 Choix proche de la référence V9")
+        apprec = ("Bon coup", "blue", "👍 Bon coup")
     elif regret <= 0.25:
-        apprec = ("Imprécision", "orange", f"⚠️ Référence V9 : {top_carte[0]}{top_carte[1]}")
+        apprec = ("Imprécision", "orange", f"⚠️ Imprécision — Préférable : {top_carte[0]}{top_carte[1]}")
     else:
-        apprec = ("Erreur", "red", f"❌ Référence V9 : {top_carte[0]}{top_carte[1]}")
+        apprec = ("Erreur", "red", f"❌ Erreur — Préférable : {top_carte[0]}{top_carte[1]}")
 
     top_score = max(score_by_card.values())
     options = [
         {
             "carte": f"{card[0]}{card[1]}",
-            "proba": "Réf" if card == top_carte else f"{(score_by_card[card] - top_score) * 100:+.0f} pts",
-            "pts": f"{score_by_card[card] * 100:+.1f} pts (V9)",
+            "proba": (
+                "Meilleur"
+                if card == top_carte
+                else f"−{abs((score_by_card[card] - top_score) * 100):.0f} pts"
+            ),
+            "pts": "—",
             "top": card == top_carte,
         }
         for card in sorted(
@@ -188,7 +117,6 @@ def _evaluer_pli12_v8(
             reverse=True,
         )
     ]
-    policy_name = "Pli1Pro + Garde-Fou v2" if num_pli == 1 else "Pli2Pro"
     snapshot.update({
         "label": apprec[0],
         "couleur": apprec[1],
@@ -196,8 +124,12 @@ def _evaluer_pli12_v8(
         "top_carte": top_carte,
         "ecart": regret,
         "explication": (
-            f"Référence directe Grand Maître V9 ({policy_name}). "
-            "L'écart est exprimé en points de marque nette estimés par rapport au meilleur coup."
+            "Meilleur coup à ce stade de la donne."
+            if carte_jouee == top_carte or sont_equiv or regret <= 0.08
+            else (
+                f"Écart estimé de −{(top_score - score_by_card[carte_jouee]) * 100:.0f} "
+                f"pts par rapport au meilleur coup ({top_carte[0]}{top_carte[1]})."
+            )
         ),
         "options": options,
     })
@@ -217,7 +149,7 @@ def evaluer_decision_carte(
     regles,
     belote_declaree=None,
 ):
-    """Évalue Pli 1–2 directement avec V8, puis par rollouts V2."""
+    """Évalue les deux premiers plis directement, puis les suivants par simulation."""
     atout = contrat["atout"]
     num_pli = len(historique) // 4 + 1
     
@@ -318,13 +250,13 @@ def evaluer_decision_carte(
 
     # Étiquettes pédagogiques avec tolérance réaliste de simulation (8 % = 2 donnes sur 25)
     if carte_jouee == top_carte or sont_equiv or ecart_proba <= 0.08:
-        apprec = ("Meilleur coup", "green", "🌟 Excellent choix")
+        apprec = ("Meilleur coup", "green", "🌟 Meilleur coup")
     elif ecart_proba <= 0.16:
-        apprec = ("Solide", "blue", "👍 Coup solide")
+        apprec = ("Bon coup", "blue", "👍 Bon coup")
     elif ecart_proba <= 0.25:
         apprec = ("Imprécision", "orange", f"⚠️ Préférable : {top_carte[0]}{top_carte[1]}")
     else:
-        apprec = ("Erreur", "red", f"❌ Erreur tactique (meilleur : {top_carte[0]}{top_carte[1]})")
+        apprec = ("Erreur", "red", f"❌ Erreur — Préférable : {top_carte[0]}{top_carte[1]}")
 
     snapshot.update({
         "label": apprec[0],
@@ -516,7 +448,7 @@ def force_defensive_coinche(main, atout):
 
 
 def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, score_nous=0, score_eux=0, bareme="contrat"):
-    """Analyse complète tour par tour : Espérances chiffrées + Doctrine Système v2 + Notes."""
+    """Analyse les enchères jouées et donne une recommandation concise."""
     commentaires = []
     actions_humain = [(idx, d) for idx, (j, d) in enumerate(encheres_partie) if j == joueur_humain]
     if not actions_humain:
@@ -548,7 +480,7 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
                     "capot": False
                 }
 
-        commentaires.append(f"📍 **Tour {tour_num} : Vous avez choisi [{action_nom}]**")
+        commentaires.append(f"📍 Tour {tour_num} : Vous avez choisi [{action_nom}]")
 
         # Détection : est-ce une réponse à une coinche adverse ?
         derniere_action_adv = None
@@ -567,17 +499,17 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
             mult_passe = 2
             # Le Passe est le choix de bon sens sauf jeu exceptionnel
             if action == "surcoinche":
-                commentaires.append(f"  • 💣 *Surcoinche* : Vous avez triplé la mise sur {val_c} {coul_c} !")
+                commentaires.append(f"  💣 Surcoinche : vous avez triplé la mise sur {val_c} {coul_c}.")
                 note_tour = 0.8
             else:
-                commentaires.append(f"  • ✋ *Passe de sécurité* : Vous acceptez le contrat coinché (x2) sans risquer de tripler.")
+                commentaires.append(f"  ✋ Passe de sécurité : vous acceptez le contrat coinché ({val_c} {coul_c}, x2).")
                 note_tour = 1.0
             notes_actions.append(note_tour)
             if tour_num < len(actions_humain):
                 commentaires.append("---")
             continue
 
-        # 2. CAS NORMAL : UNE SEULE VOIX COHÉRENTE (V9 sur combats/chauds, Système v2 sur calmes)
+        # 2. Comparer le choix du joueur à la recommandation affichée.
         sys_v2.encheres = list(encheres_avant)
         decision_recommandee = sys_v2.annoncer(main_depart, joueur_humain, dernier_c, regles_act)
         nom_reco = f"{decision_recommandee[0]} {decision_recommandee[1]}" if isinstance(decision_recommandee, tuple) else str(decision_recommandee).upper()
@@ -592,62 +524,51 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
         }
         annonce_adverse = isinstance(action, tuple) and (action[1] in couleurs_adv_tour)
 
-        # Affichage des options comparées directement depuis IA Enchères Pro (0,3 ms, 100 % cohérent avec V9)
+        # Les options sont évaluées avec le même modèle que la recommandation.
         if est_situation_chaude(main_depart, joueur_humain, dernier_c, encheres_avant, decision_recommandee):
-            try:
-                cands = list(candidats_encheres_chaudes(
-                    main_depart, joueur_humain, dernier_c, encheres_avant, decision_recommandee, regles_act
-                ))
-                for extra in (decision_v9, action):
-                    if extra not in cands and not (isinstance(extra, tuple) and extra[1] in couleurs_adv_tour):
-                        cands.append(extra)
-                if len(cands) >= 2:
-                    vals = bot_v9_enc._modele_decision(
-                        main_depart, joueur_humain, dernier_c, encheres_avant, cands, regles_act, decision_recommandee
-                    )
-                    max_v = float(max(vals))
-                    scored = sorted(
-                        [(act, round((float(v) - max_v) * 100.0, 1)) for act, v in zip(cands, vals)],
-                        key=lambda item: (item[0] == decision_v9, item[1]),
-                        reverse=True,
-                    )
-                    top_show = scored[:4]
-                    if all(act != action for act, _ in top_show):
-                        for item in scored:
-                            if item[0] == action:
-                                top_show.append(item)
-                                break
-                    commentaires.append("  *Options comparées par Grand Maître (V9) :*")
-                    for act, ecart in top_show:
-                        lbl = f"{act[0]} {act[1]}" if isinstance(act, tuple) else str(act).upper()
-                        etoile = " 🌟 (Référence V9)" if act == decision_v9 else ""
-                        txt_ecart = "Réf (0 pt)" if act == decision_v9 else f"{ecart:+.0f} pts"
-                        commentaires.append(f"    • {lbl} : **{txt_ecart}**{etoile}")
-            except Exception:
-                pass
+            cands = list(candidats_encheres_chaudes(
+                main_depart, joueur_humain, dernier_c, encheres_avant, decision_recommandee, regles_act
+            ))
+            for extra in (decision_v9, action):
+                if extra not in cands and not (isinstance(extra, tuple) and extra[1] in couleurs_adv_tour):
+                    cands.append(extra)
+            if len(cands) >= 2:
+                vals = bot_v9_enc._modele_decision(
+                    main_depart, joueur_humain, dernier_c, encheres_avant, cands, regles_act, decision_recommandee
+                )
+                max_v = max(float(value) for value in vals)
+                meilleure_action = cands[max(range(len(vals)), key=lambda index: float(vals[index]))]
+                scored = sorted(
+                    [(act, (float(v) - max_v) * 100.0) for act, v in zip(cands, vals)],
+                    key=lambda item: item[1],
+                    reverse=True,
+                )
+                top_show = scored[:4]
+                if all(act != action for act, _ in top_show):
+                    top_show.extend(item for item in scored if item[0] == action)
+                options_text = []
+                for act, ecart in top_show:
+                    lbl = f"{act[0]} {act[1]}" if isinstance(act, tuple) else str(act).upper()
+                    suffix = "(Meilleur)" if act == meilleure_action else f"(−{abs(ecart):.0f} pts)"
+                    options_text.append(f"{lbl} {suffix}")
+                commentaires.append("  Options : " + " · ".join(options_text))
 
         # Notation et recommandation unique
         note_tour = 0.6
         if annonce_adverse:
-            commentaires.append(f"  • ⚠️ *Faute de doctrine* : Vous avez surenchéri à **{action_nom}** dans une couleur annoncée par l'adversaire !")
-            commentaires.append(f"  • *Recommandation* : **{nom_v9}**.")
+            commentaires.append(f"  ⚠️ Couleur déjà annoncée par l'adversaire : {action_nom}.")
+            commentaires.append(f"  Préférable : {nom_v9}.")
             note_tour = 0.0
-        elif action == decision_v9 or action == decision_recommandee:
-            if action == decision_v9 and decision_v9 != decision_recommandee:
-                commentaires.append(f"  • 🌟 *Choix Grand Maître (V9)* : Votre décision **{action_nom}** suit l'IA Enchères Pro (Système v2 : {nom_reco}).")
-            else:
-                commentaires.append(f"  • 🌟 *Excellent choix* : Votre décision **{action_nom}** est conforme à la référence (**{nom_v9}**).")
+        elif action == decision_v9:
+            commentaires.append(f"  ✅ Excellent choix : {action_nom}.")
             note_tour = 1.0
         else:
-            if decision_v9 != decision_recommandee:
-                commentaires.append(f"  • *Recommandation Grand Maître (V9)* : **{nom_v9}** *(Système v2 classique : {nom_reco})*.")
-            else:
-                commentaires.append(f"  • *Recommandation* : **{nom_v9}**.")
+            commentaires.append(f"  ⚠️ Préférable : {nom_v9}.")
             if action != "passe" and decision_v9 == "passe":
-                commentaires.append(f"    -> *Prise de risque* : Surenchérir à {action_nom} manque de critères de sécurité.")
+                commentaires.append(f"  Enchérir à {action_nom} était risqué.")
                 note_tour = 0.4
             elif action == "passe" and decision_v9 != "passe":
-                commentaires.append(f"    -> *Occasion manquée* : Votre jeu permettait de jouer **{nom_v9}**.")
+                commentaires.append(f"  Votre jeu permettait d'annoncer {nom_v9}.")
                 note_tour = 0.5
 
         # Coinche défensive
@@ -656,31 +577,31 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
             val = dernier_c["valeur"]
             seuil_reco = max(1, 4 - (val - 80) // 20)
             if force >= seuil_reco and action != "coinche":
-                commentaires.append(f"  • 💡 *Coinche manquée* : Force de {force} (seuil: {seuil_reco}). Coincher rapportait gros !")
+                commentaires.append(f"  💡 Coinche possible : force {force} (seuil conseillé : {seuil_reco}).")
                 note_tour = min(note_tour, 0.3)
             elif action == "coinche" and force < seuil_reco:
-                commentaires.append(f"  • ⚠️ *Coinche téméraire* : Force ({force}) trop faible (seuil: {seuil_reco}).")
+                commentaires.append(f"  ⚠️ Coinche risquée : force {force} (seuil conseillé : {seuil_reco}).")
                 note_tour = 0.2
 
         notes_actions.append(note_tour)
         if tour_num < len(actions_humain):
             commentaires.append("---")
 
-        # 4. CONSEIL DE MATCH PLAY (GESTION DU SCORE DE LA PARTIE)
+        # 4. Conseil lié au score de la partie.
         obj_match = 1500 if bareme == "ffb" else 1000
         manque_nous = obj_match - score_nous
         avance_nous = score_nous - score_eux
         retard_nous = score_eux - score_nous
 
-        # Cas A : Passager Clandestin en FFB
+        # Cas A : l'équipe est proche de la victoire.
         if bareme == "ffb" and manque_nous <= 60 and avance_nous >= 130 and action == "passe":
-            commentaires.append("  • 🛡️ *Stratégie de Match Play (Passager Clandestin)* : Vous êtes à moins de 60 points du but avec une belle avance. Passer est le choix parfait : les points de défense suffisent pour clore le match !")
+            commentaires.append("  🛡️ Passer suffit probablement à préserver votre avance.")
         # Cas B : Plafond d'arrivée
         elif manque_nous <= 80 and isinstance(action, tuple) and action[0] == 80:
-            commentaires.append("  • 🏁 *Stratégie de Match Play (Ligne d'arrivée)* : Bien joué ! Plafonner votre annonce à 80 assure la victoire sans prendre de risque de chute inutile.")
+            commentaires.append("  🏁 Cette annonce prudente peut suffire pour gagner la partie.")
         # Cas C : All-in du désespoir
         elif (obj_match - score_eux) <= 80 and retard_nous >= 350 and action == "coinche":
-            commentaires.append("  • 💣 *Stratégie de Match Play (All-In)* : L'adversaire est sur le point de plier le match. Coincher agressivement était votre unique chance mathématique de survie !")
+            commentaires.append("  💣 La coinche était nécessaire pour tenter de revenir au score.")
 
     return commentaires, notes_actions
 
