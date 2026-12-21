@@ -61,6 +61,10 @@ def _compile_library():
     else:
         raise RuntimeError(f"Plateforme non prise en charge: {platform.system()}")
 
+    prebuilt = _ROOT / f"libsolveur_rapide{suffix}"
+    if prebuilt.exists() and prebuilt.stat().st_mtime_ns >= _SOURCE.stat().st_mtime_ns:
+        return prebuilt
+
     cache_dir = Path(tempfile.gettempdir()) / "coinche_solveur_cpp"
     cache_dir.mkdir(parents=True, exist_ok=True)
     library = cache_dir / f"libsolveur_rapide{suffix}"

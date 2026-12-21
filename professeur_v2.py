@@ -525,7 +525,11 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
     sys_v2 = SysV2()
 
     regles_act = VARIANTE_POINTS_FAITS if bareme != "contrat" else REGLES_STANDARD
-    bot_v9_enc = JoueurEncheresPro(marge_derogation_pts=5.0)
+    bot_v9_enc = JoueurEncheresPro(
+        fichier_encheres_pro=str(_ROOT / "ia_encheres_pro_v2.pt"),
+        marge_derogation_pts=5.0,
+    )
+
 
     notes_actions = []
 
