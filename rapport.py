@@ -1,10 +1,10 @@
 """
 rapport.py
-Générateur du rapport Word officiel 'La coinche au banc d'essai' (Version 3.1)
+Générateur du rapport Word officiel 'La coinche au banc d'essai' (Version 3.3)
 Structure étanche :
   - Préambule (règles étudiées & mode d'emploi)
   - PARTIE I  : Guide stratégique du joueur (ordre chronologique d'une donne, zéro jargon IA)
-  - PARTIE II : Dans les coulisses de l'IA (méthode, BotChampionV8, pistes réfutées, simulateur)
+  - PARTIE II : Dans les coulisses de l'IA (architecture autoporteuse V10, validation, échecs, web)
   - ANNEXE    : Fiche mémo de table détachable
 """
 import re
@@ -12,10 +12,10 @@ import re
 from rapport_annexe import annexe_fiche
 from rapport_ia import (
     banniere_partie,
-    section_construction_v8,
+    section_architecture_v10,
     section_echecs_et_lecons,
     section_limites_et_simulateur,
-    section_methode_v3,
+    section_methode_et_genese,
 )
 from rapport_outils import nouveau_document
 from rapport_s1 import page_titre, section_preambule
@@ -52,7 +52,7 @@ if __name__ == "__main__":
     section_coinche(doc)           # 3. La coinche et la surcoinche
     section_capot(doc)             # 4. Le capot
     section_carte_intro(doc)       # 5. Le jeu de la carte et les conventions
-    section_entame_pli1(doc)       #    5.1. Entame au Pli 1 (d'abord !)
+    section_entame_pli1(doc)       #    5.1. Entame au Pli 1
     section_carte_suite(doc)       #    5.2. Plis suivants et conventions
     section_bareme(doc)            # 6. L'influence du barème (Sec vs FFB)
     section_match_play(doc)        # 7. La stratégie de Match Play (Bellman)
@@ -63,12 +63,12 @@ if __name__ == "__main__":
     banniere_partie(
         doc,
         "PARTIE II — DANS LES COULISSES DE L'IA",
-        "Méthodologie duplicate, architecture de BotChampionV8, pistes réfutées et simulateur",
+        "Architecture autoporteuse de BotChampionV10, validation scientifique, pistes réfutées et simulateur",
     )
-    section_methode_v3(doc)             # 8. Méthodologie scientifique
-    section_construction_v8(doc)        # 9. Construction et certification de BotChampionV8
-    section_echecs_et_lecons(doc)       # 10. Ce que nous avons testé et qui a échoué
-    section_limites_et_simulateur(doc)  # 11. Limites de l'étude et simulateur en ligne
+    section_architecture_v10(doc)       # 8. Architecture complète de BotChampionV10
+    section_methode_et_genese(doc)      # 9. Méthodologie, genèse et certifications
+    section_echecs_et_lecons(doc)       # 10. Pistes explorées et réfutées
+    section_limites_et_simulateur(doc)  # 11. Limites actuelles et simulateur en ligne
 
     # =========================================================================
     # ANNEXE — FICHE MÉMO DE TABLE
@@ -78,4 +78,4 @@ if __name__ == "__main__":
 
     _renumeroter_chapitres(doc)
     doc.save("rapport_coinche.docx")
-    print("✅ rapport_coinche.docx créé avec succès (Version 3.1) !")
+    print("✅ rapport_coinche.docx créé avec succès (Version 3.3 — BotChampionV10) !")
