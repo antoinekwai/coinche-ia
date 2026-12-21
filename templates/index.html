@@ -104,7 +104,8 @@
             border: 2px solid #000; 
             white-space: nowrap; 
             pointer-events: none;
-            animation: popBubble 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            transition: none; /* jamais d'animation de position : la bulle apparaît à sa place définitive */
+            animation: popBubble 0.2s ease-out; 
         }
         .bubble.belote-badge { background: #e76f51; color: #fff; border-color: #fff; font-size: 13px; }
 
@@ -113,7 +114,8 @@
         #bubble-2 { bottom: -38px; left: 50%; transform: translateX(-50%); } /* Nord (sous son nom) */
         #bubble-1 { top: 15px; left: 95px; }  /* Ouest (vers le centre) */
         #bubble-3 { top: 15px; right: 95px; } /* Est (vers le centre) */
-        @keyframes popBubble { 0% { transform: scale(0.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        /* Opacité seule : un transform animé écraserait le translateX(-50%) de Sud/Nord et ferait sauter la bulle */
+        @keyframes popBubble { from { opacity: 0; } to { opacity: 1; } }
 
         /* GRAND BANDEAU COINCHE CENTRAL */
         #alert-coinche-banner { display: none; position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.8); background: #e63946; color: #fff; border: 4px solid #fff; padding: 15px 35px; border-radius: 20px; font-size: 28px; font-weight: 900; box-shadow: 0 10px 40px rgba(230, 57, 70, 0.9); z-index: 150; animation: flashCoinche 0.35s ease-out forwards; text-transform: uppercase; letter-spacing: 2px; }
@@ -388,6 +390,7 @@
         }
 
         
+        #hand-south.verrou-main .card-wrap { pointer-events: none !important; }
         .card-wrap.is-trump { box-shadow: -2px 4px 12px rgba(0,0,0,0.5), 0 0 12px rgba(255, 209, 102, 0.8); }
         .card-wrap.playable { cursor: pointer; outline: 3px solid #ffd166; }
         
@@ -864,6 +867,8 @@
                 touch-action: manipulation;
             }
             .bubble { z-index: 45; }
+            /* Sud : centrée juste au-dessus de la barre d'enchères, indépendamment de son flux flex */
+            #bubble-0 { bottom: calc(100% + 54px); left: 50%; right: auto; top: auto; transform: translateX(-50%); }
             .card-wrap.playable:hover { z-index: 5 !important; }
 
             #last-trick-widget {
@@ -934,9 +939,9 @@
 
             /* PLI CENTRAL : LOSANGE STRICT (Nord haut, Ouest gauche, Est droite, Sud bas) */
             #center-trick {
-                --tc-h: clamp(72px, 23dvh, 98px);
+                --tc-h: clamp(86px, 28dvh, 114px);
                 top: 0;
-                bottom: -20px; /* déborde dans l'entête vide de la zone Sud */
+                bottom: -16px; /* déborde dans l'entête vide de la zone Sud */
                 left: 50%;
                 width: clamp(250px, 50vw, 460px);
                 height: auto;
@@ -945,8 +950,8 @@
                 container-type: size;
             }
             @supports (height: 1cqh) {
-                /* Nord + Sud + 2 étiquettes doivent toujours tenir dans la hauteur du tapis */
-                #center-trick { --tc-h: min(clamp(72px, 23dvh, 98px), calc((100cqh - 28px) / 2)); }
+                /* Nord + Sud + étiquette Sud tiennent dans le tapis, avec ~24 px de recouvrement Nord/Sud autorisé */
+                #center-trick { --tc-h: min(clamp(86px, 28dvh, 114px), calc((100cqh + 10px) / 2)); }
             }
             #center-trick .trick-card {
                 width: calc(var(--tc-h) * 5 / 7);
@@ -965,16 +970,28 @@
                 padding: 1px 4px;
                 white-space: nowrap;
             }
-            #center-trick .pos-north { top: 0; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
-            #center-trick .pos-south { bottom: 0; top: auto; left: 50%; right: auto; transform: translateX(-50%); }
-            #center-trick .pos-west  { left: 16%; right: auto; top: 50%; bottom: auto; transform: translateY(-50%); }
-            #center-trick .pos-east  { right: 16%; left: auto; top: 50%; bottom: auto; transform: translateY(-50%); }
-            #center-trick .trick-winner-banner { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+            #center-trick .pos-north { top: 0; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); z-index: 1; }
+            #center-trick .pos-south { bottom: 0; top: auto; left: 50%; right: auto; transform: translateX(-50%); z-index: 3; }
+            #center-trick .pos-west  { left: 14%; right: auto; top: 50%; bottom: auto; transform: translateY(-50%); z-index: 2; }
+            #center-trick .pos-east  { right: 14%; left: auto; top: 50%; bottom: auto; transform: translateY(-50%); z-index: 2; }
+            /* Étiquette de Nord à côté de sa carte : le recouvrement par la carte Sud ne la masque jamais */
+            #center-trick .pos-north > span { position: absolute; left: calc(100% + 4px); top: 2px; margin: 0; }
+            /* Bannière du vainqueur : compacte, dans le coin supérieur gauche du tapis, jamais sur une carte */
+            #center-trick .trick-winner-banner {
+                top: 0; left: 0; bottom: auto;
+                transform: none;
+                font-size: 9px;
+                padding: 1px 7px;
+                border-radius: 8px;
+                opacity: 0.92;
+                box-shadow: none;
+                pointer-events: none;
+            }
             .trick-card .lbl-long { display: none; }
             .trick-card .lbl-court { display: inline; }
             #area-south {
                 flex: 0 0 auto;
-                height: clamp(118px, 38dvh, 150px);
+                height: clamp(92px, calc(38dvh - 30px), 122px); /* ~30 px rendus au tapis */
                 min-height: 0;
                 padding-bottom: 1px;
             }
@@ -985,7 +1002,9 @@
                 height: clamp(92px, 31dvh, 132px);
                 min-height: 0;
                 padding: 0;
+                margin-bottom: -26px; /* le bas blanc redondant des cartes sort sous le bord (clippé par la table) */
             }
+            .mode-replay #area-south .hand { margin-bottom: 0; }
             #hand-south .card-wrap {
                 flex: 0 0 auto;
                 width: auto;
@@ -2334,13 +2353,17 @@
 
             const carteStr = `${rang}${couleur}`;
             const southHand = document.getElementById('hand-south');
-            if (southHand) southHand.style.pointerEvents = 'none';
+            if (southHand) {
+                southHand.style.pointerEvents = 'none';
+                southHand.classList.add('verrou-main'); // aucune autre carte cliquable pendant le coup
+            }
 
             // RETOUR INSTANTANÉ (0 ms) : masquer en main ET poser tout de suite au centre
             const carteEl = document.querySelector(`.card-wrap[title="${carteStr}"]`);
             if (carteEl) carteEl.style.display = 'none';
 
             const center = document.getElementById('center-trick');
+            let carteOptimiste = null;
             if (center && !center.querySelector(`[data-carte="${carteStr}"]`)) {
                 const wrapper = document.createElement('div');
                 wrapper.className = 'trick-card pos-south just-played';
@@ -2351,19 +2374,27 @@
                     ${etiquettePli('Vous (Sud)')}
                 `;
                 center.appendChild(wrapper);
+                carteOptimiste = wrapper;
             }
 
             try {
-                await fetch('/api/jouer_carte', {
+                const res = await fetch('/api/jouer_carte', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ rang, couleur })
                 });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
             } catch(e) {
                 console.error("Erreur jouer_carte:", e);
+                // Coup refusé : on annule l'affichage optimiste (la carte revient en main)
+                if (carteOptimiste) carteOptimiste.remove();
+                if (carteEl) carteEl.style.display = '';
             } finally {
                 coupHumainEnCours = false;
-                if (southHand) southHand.style.pointerEvents = 'auto';
+                if (southHand) {
+                    southHand.style.pointerEvents = 'auto';
+                    southHand.classList.remove('verrou-main');
+                }
                 await actualiser();
             }
         }
