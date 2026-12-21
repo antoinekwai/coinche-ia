@@ -1,6 +1,6 @@
 """
 rapport_s1.py
-Page de titre et Préambule (règles étudiées & mode d'emploi) — Version 3.1.
+Page de titre et Préambule (règles étudiées & mode d'emploi) — Version 3.3.
 """
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt, RGBColor
@@ -39,7 +39,7 @@ def page_titre(doc):
 
     p4 = doc.add_paragraph()
     p4.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r4 = p4.add_run("Guide stratégique & coulisses scientifiques — Version 3.1")
+    r4 = p4.add_run("Guide stratégique & coulisses scientifiques — Version 3.3")
     r4.font.size = Pt(10)
     r4.font.color.rgb = RGBColor(0x55, 0x55, 0x55)
 

@@ -55,6 +55,11 @@ def section_architecture_v10(doc):
         doc,
         ["Module", "Rôle dans la donne", "Architecture & données", "Latence"],
         [
+            ["Réseau socle généraliste (V2)",
+             "Socle commun du jeu de la carte, tous plis confondus ; Pli1Pro et Pli2Pro s'y greffent",
+             "MLP 324 entrées (main, historique, pli, coupes, contrat, enchères et descripteurs "
+             "tactiques) → 512 → 256 → 128 → 1 ; ~300 000 exemples tous plis confondus",
+             "~11 ms"],
             ["Grille recommandée\n(chapitre 2)",
              "Ouvertures calmes (Passe à 110) et 1res réponses en silence adverse",
              "Règles humaines lisibles + réponse codifiée au sondage Capot (+10)",
@@ -126,7 +131,8 @@ def section_architecture_v10(doc):
         "Au fil d'une manche, la quantité d'information disponible change radicalement. "
         "BotChampionV10 adapte donc son mode de raisonnement au numéro du pli :"
     )
-    puces(doc, [
+    paragraphe(
+        doc,
         "**Régime 1 — Plis 1 et 2 (réseaux de neurones purs à cartes fermées)** : aux deux "
         "premiers plis, 20 à 24 cartes restent inconnues. Lancer une recherche arborescente à "
         "cartes ouvertes dans ce brouillard échoue systématiquement (piège de la Strategy Fusion, "
@@ -138,10 +144,18 @@ def section_architecture_v10(doc):
         "(on soustrait la moyenne des coups d'une même donne pour annuler le bruit des cartes "
         "cachées). À l'entame du Pli 1, un garde-fou léger (+8 pts) bloque les rares écarts "
         "aberrants (comme l'entame atout sur contrat coinché) tout en laissant le réseau libre "
-        "dans les zones nuancées (par exemple retenir son As en défense avec ≥ 3 atouts).",
+        "dans les zones nuancées (par exemple retenir son As en défense avec ≥ 3 atouts). "
+        "Ces deux réseaux se greffent sur le **réseau socle généraliste (V2)** en **apprentissage "
+        "résiduel** : score = α · score_socle + Δ, où Δ est initialisé à zéro. Le réseau part ainsi "
+        "des fondamentaux du socle et ne les corrige que là où la Marque Nette l'exige."
+    )
+    paragraphe(
+        doc,
         "**Régime 2 — Plis 3 à 8 (Croyance Bayésienne + Solveur Exact C++17)** : dès le Pli 3 "
         "(24 cartes restantes), les coupes, défausses et enchères réduisent suffisamment l'espace "
-        "des possibles pour passer au calcul exact. Le bot exécute alors deux étapes :",
+        "des possibles pour passer au calcul exact. Le bot exécute alors deux étapes :"
+    )
+    puces(doc, [
         "**Étape A — Imaginer les mains cachées (Détective Hybride v5 / Belief v3)** : le réseau "
         "bayésien **Belief v3** (606 entrées canonisées incluant **qui a joué quelle carte** et "
         "**qui a défaussé**) prédit en 0,07 ms la probabilité de détention de chaque carte. Un "
@@ -157,6 +171,52 @@ def section_architecture_v10(doc):
         "En attaque, lorsque les adversaires n'ont plus d'atout, un **départage anti-squeeze** "
         "privilégie une carte hors atout à égalité mathématique stricte afin de donner la main "
         "au partenaire plutôt que de le forcer à défausser à l'aveugle.",
+    ])
+
+    titre(doc, "Comment les réseaux sont entraînés : trois paradigmes complémentaires", 2)
+    paragraphe(
+        doc,
+        "Les réseaux de BotChampionV10 n'apprennent pas tous de la même manière : la source des "
+        "cibles et la fonction de perte sont choisies selon la nature du problème (imiter, comparer "
+        "des décisions ou deviner une information cachée)."
+    )
+    tableau(
+        doc,
+        ["Paradigme d'apprentissage", "Réseaux concernés", "Source des cibles", "Fonction de perte"],
+        [
+            ["**Imitation / Distillation**",
+             "Réseau socle généraliste (V2)",
+             "~4 000 donnes (~300 000 exemples) jouées par un moteur Monte-Carlo de référence",
+             "MSE sur cibles dures (+1 / −1)"],
+            ["**Q-Learning contrefactuel par Avantage Centré**",
+             "Pli1Pro, Pli2Pro, IA Enchères Pro v1 et v2",
+             "120 000 à 250 000 donnes réelles : **toutes les actions légales** sont évaluées une par "
+             "une en clonant la donne et en déroulant la fin de partie **à cartes fermées** (y compris "
+             "la fin des enchères pour les enchères), puis notées en **Marque Nette pure**",
+             "MSE sur l'avantage centré par décision : (pred − moyenne) contre (cible − moyenne)"],
+            ["**Apprentissage supervisé masqué**",
+             "Belief v1, v2 et v3",
+             "100 000 à 120 000 parties simulées où le simulateur connaît le vrai détenteur de chaque "
+             "carte cachée",
+             "Cross-Entropy masquée (logits forcés à −∞ sur les cartes légalement interdites avant Softmax)"],
+        ],
+        largeurs=[3.6, 3.4, 5.8, 3.8],
+        taille=8.5,
+    )
+    puces(doc, [
+        "**Pourquoi l'évaluation contrefactuelle et l'Avantage Centré ?** Tester toutes les "
+        "alternatives sur exactement la même donne et soustraire leur moyenne annule "
+        "mathématiquement le bruit de la chance au tirage (la force brute de la main) : le gradient "
+        "ne porte plus que sur l'écart réel entre la bonne et la mauvaise décision.",
+        "**Apprentissage résiduel et warm-start** : Pli1Pro et Pli2Pro apprennent uniquement une "
+        "correction Δ (initialisée à zéro) ajoutée au score du réseau socle V2, ce qui préserve les "
+        "bases du jeu. Les générations suivantes (Enchères Pro v2 en League Training 70/30, Belief v3 "
+        "sur parties V10) repartent en warm-start des poids de la génération précédente.",
+        "**Hygiène ML anti-fuite** : séparation stricte par donne (94 à 96 % entraînement, 4 à 6 % "
+        "validation, aucune fuite entre décisions d'une même donne), canonisation de l'atout en "
+        "couleur 0 vérifiée bit à bit, régularisation (AdamW, LayerNorm, GELU, Dropout) et "
+        "sélection du meilleur checkpoint sur la métrique métier de validation (regret en Marque "
+        "Nette ou Cross-Entropy).",
     ])
 
 
@@ -212,10 +272,15 @@ def section_methode_et_genese(doc):
             ["Belief v1 (neuronal seul)", "73,1 %", "57,6 %", "42,6 %", "0,752", "100,0 %", "4,6 ms"],
             ["Hybride v4 (Belief v1)", "77,1 %", "61,6 %", "47,7 %", "0,600", "100,0 %", "33,8 ms"],
             ["Hybride v5 (Belief v2)", "81,8 %", "68,4 %", "51,4 %", "0,475", "100,0 %", "34,1 ms"],
-            ["**Hybride v5 + Importance Sampling**", "**84,8 %**\n*(91,2 % ≥120)*", "—", "**52,0 %**\n*(57,7 % ≥120)*", "—", "**100,0 %**", "**~34 ms**"],
+            ["**Hybride v5 + Importance Sampling**", "**84,8 %**\n(91,2 % ≥120)", "—", "**52,0 %**\n(57,7 % ≥120)", "—", "**100,0 %**", "**~34 ms**"],
         ],
         largeurs=[4.6, 2.2, 1.7, 2.3, 1.8, 1.8, 2.2],
         taille=8.5,
+    )
+    paragraphe(
+        doc,
+        "Note : la dernière ligne (Hybride v5 + Importance Sampling) provient de l'audit dédié de "
+        "200 donnes actives, qui compare les deux méthodes de sélection sur les mêmes pools de mondes."
     )
     paragraphe(
         doc,
@@ -231,7 +296,7 @@ def section_methode_et_genese(doc):
         [
             ["Pli1Pro vs V2 (Pli 1 seul, Standard)", "10 000", "+0,82 ± 0,77 pts\n(+1,85 sur ≥110/coinché)", "345 / 294 / 9 361", "0,0479\n(0,0010)"],
             ["Garde-Fou v2 (Déf. As + ≥3 atouts)", "10 000", "+9,12 ± 8,28 pts (actives)", "16 / 6 / 80", "< 0,05"],
-            ["Pli2Pro vs V4 fermé (Pli 2 seul)", "5 000", "+1,21 ± 1,13 pts", "219 / 175 / 4 606", "< 0,05"],
+            ["Pli2Pro vs V4 fermé (prototype Pli 2 sur 50k donnes)", "5 000", "+1,21 ± 1,13 pts", "219 / 175 / 4 606", "< 0,05"],
             ["V7 (Jeu carte seul) vs v6.1 — Standard", "500", "+6,40 ± 5,25 pts\n(+3,21 ± 1,74 pts faits)", "51 / 32 / 417", "0,0482"],
             ["V8 vs v6.1 — Standard (Global)", "500", "+7,88 ± 4,73 pts", "74 / 36 / 390", "0,0004"],
             ["V8 vs v6.1 — FFB (Global)", "500", "+18,89 ± 10,51 pts", "180 / 105 / 215", "< 0,0001"],

@@ -73,7 +73,7 @@ def section_annonces(doc):
         [
             ["Système recommandé complet vs Système d'origine", "+13,2 ± 1,6 pts (prouvé)"],
             ["Premier calibrage des ouvertures vs Système d'origine", "+7,4 ± 2,8 pts"],
-            ["Alignement fin sur les 48 mains types (grille v2)", "+1,5 ± 1,1 pts"],
+            ["Alignement fin sur les 48 mains types (grille recommandée)", "+1,5 ± 1,1 pts"],
             ["Réponse prudente sur 80 (0 ou 1 atout) vs réponse habituelle", "+2,1 ± 1,6 pts"],
         ],
         largeurs=[11.5, 5.0],

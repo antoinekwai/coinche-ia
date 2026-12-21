@@ -4,6 +4,7 @@ import json
 import time
 import uuid
 import random
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from flask import Flask, render_template, jsonify, request, session
 from regles import REGLES_STANDARD
@@ -179,6 +180,7 @@ def finaliser_distribution_apres_coupe(partie):
     partie["belote_etape"] = 0
     partie["bilan_donne"] = None
     partie["debrief_carte"] = []
+    partie["coups_a_analyser"] = []
     partie["debrief_encheres"] = []
     partie["dernier_pli"] = None
     partie["bulles"] = ["", "", "", ""]
@@ -382,6 +384,52 @@ def preparer_fin_pli(partie):
     partie["message"] = f"🌟 Pli remporté par {nom_joueur(gagnant)} ({c_gagnante[0]}{c_gagnante[1]}) : +{pts} pts !"
 
 
+# Le Professeur tourne hors du chemin critique : /api/jouer_carte ne fait que soumettre un
+# snapshot léger. Un seul worker sérialise les analyses (le Professeur partage des bots globaux).
+_EXECUTEUR_PROFESSEUR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="professeur")
+
+
+def _soumettre_analyse_coup(partie, jouables, carte, belote_declaree):
+    """Capture l'état du coup humain et lance son analyse en arrière-plan."""
+    args = (
+        list(partie["mains"][0]), list(jouables), list(partie["pli_en_cours"]),
+        dict(partie["contrat"]), 0, carte, list(partie["historique"]),
+        list(partie["encheres"]), REGLES_STANDARD,
+    )
+
+    def _tache():
+        try:
+            return evaluer_decision_carte(*args, belote_declaree=belote_declaree)
+        except Exception as e:
+            print(f"Avertissement analyse coup: {e}", flush=True)
+            return None
+
+    partie.setdefault("coups_a_analyser", []).append(_EXECUTEUR_PROFESSEUR.submit(_tache))
+
+
+def collecter_analyses_coups(partie):
+    """Attend les analyses en cours et les verse dans debrief_carte / stats_match (dans l'ordre des coups)."""
+    en_attente = partie.get("coups_a_analyser") or []
+    partie["coups_a_analyser"] = []
+    for futur in en_attente:
+        analyse = futur.result()
+        if not analyse:
+            continue
+        partie["debrief_carte"].append(analyse)
+        if not analyse.get("est_force"):
+            sm = partie.setdefault("stats_match", {})
+            sm["total_coups_humain"] = sm.get("total_coups_humain", 0) + 1
+            lbl = analyse.get("label", "")
+            if lbl == "Meilleur coup":
+                sm["coups_parfaits_humain"] = sm.get("coups_parfaits_humain", 0.0) + 1.0
+            elif lbl == "Solide":
+                sm["coups_parfaits_humain"] = sm.get("coups_parfaits_humain", 0.8) + 0.8
+            elif lbl == "Imprécision":
+                sm["coups_parfaits_humain"] = sm.get("coups_parfaits_humain", 0.4) + 0.4
+            elif lbl == "Erreur":
+                sm["erreurs_humain"] = sm.get("erreurs_humain", 0) + 1
+
+
 def ramasser_pli_et_continuer(partie, session_data):
     gagnant = partie["info_pli_termine"]["gagnant"]
     partie["dernier_pli"] = list(partie["pli_en_cours"])
@@ -449,6 +497,7 @@ def cloturer_donne(partie, session_data):
         "erreurs_humain": 0, "total_encheres_humain": 0, "bonnes_encheres_humain": 0,
         "chance_distribution_total": 0, "bad_beats": 0, "coups_de_chance": 0
     })
+    collecter_analyses_coups(partie)
     sm["donnes_jouees"] += 1
     camp_preneur = partie["contrat"]["joueur"] % 2
     sm["contrats_pris"][camp_preneur] += 1
@@ -681,30 +730,13 @@ def route_jouer_carte():
         return jsonify({"erreur": "Carte interdite"}), 400
 
     verifier_belote_pose(partie, 0, carte)
-    analyse = evaluer_decision_carte(
-        partie["mains"][0], jouables, partie["pli_en_cours"], partie["contrat"],
-        0, carte, partie["historique"], partie["encheres"], regles,
-        belote_declaree=(
-            (partie["joueur_belote"], partie["belote_etape"])
-            if partie.get("joueur_belote") is not None
-            and partie.get("belote_etape", 0) > 0
-            else None
-        ),
+    belote_declaree = (
+        (partie["joueur_belote"], partie["belote_etape"])
+        if partie.get("joueur_belote") is not None
+        and partie.get("belote_etape", 0) > 0
+        else None
     )
-    if analyse:
-        partie["debrief_carte"].append(analyse)
-        if not analyse.get("est_force"):
-            sm = partie.setdefault("stats_match", {})
-            sm["total_coups_humain"] = sm.get("total_coups_humain", 0) + 1
-            lbl = analyse.get("label", "")
-            if lbl == "Meilleur coup":
-                sm["coups_parfaits_humain"] = sm.get("coups_parfaits_humain", 0.0) + 1.0
-            elif lbl == "Solide":
-                sm["coups_parfaits_humain"] = sm.get("coups_parfaits_humain", 0.8) + 0.8
-            elif lbl == "Imprécision":
-                sm["coups_parfaits_humain"] = sm.get("coups_parfaits_humain", 0.4) + 0.4
-            elif lbl == "Erreur":
-                sm["erreurs_humain"] = sm.get("erreurs_humain", 0) + 1
+    _soumettre_analyse_coup(partie, jouables, carte, belote_declaree)
 
     partie["mains"][0].remove(carte)
     partie["pli_en_cours"].append((0, carte))
@@ -763,6 +795,7 @@ def route_export_donne():
     partie, bots, data = obtenir_session()
     if not partie["mains_initiales_toutes"][0]:
         return jsonify({"texte": "Aucune donne enregistrée."})
+    collecter_analyses_coups(partie)
     lignes = [
         "=" * 60,
         "RAPPORT D'ANALYSE DE DONNE — COINCHE IA",

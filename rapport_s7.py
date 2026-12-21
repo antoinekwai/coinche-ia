@@ -20,7 +20,7 @@ def section_carte_suite(doc):
     titre(doc, "5.2. Les plis suivants : où se perdent réellement les contrats ?", 2)
     paragraphe(
         doc,
-        "En comparant le jeu de notre ancien champion (v6.1) face au jeu parfait à cartes ouvertes, "
+        "En comparant le jeu de un jeu à cartes fermées de haut niveau face au jeu parfait à cartes ouvertes, "
         "nous avons mesuré à quel pli précis survient la première erreur fatale qui rend un contrat "
         "définitivement infaisable :"
     )

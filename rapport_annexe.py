@@ -13,7 +13,7 @@ def annexe_fiche(doc):
         "1 500 pts). Principe directeur : **ouvrir au palier que l'on réussit environ 4 fois sur 5 (80 %)**."
     )
 
-    titre(doc, "Les ouvertures (grille universelle v2)", 2)
+    titre(doc, "Les ouvertures (grille recommandée)", 2)
     tableau(
         doc,
         ["Ouverture", "Main de l'ouvreur (atout)"],
