@@ -265,7 +265,7 @@
         }
 
         /* Bloc des enchères flottant : n'écarte plus jamais le tapis ni la main */
-        #bid-controls { position: absolute; top: -52px; left: 50%; transform: translateX(-50%); z-index: 20; background: rgba(18, 21, 26, 0.95); padding: 6px 14px; border-radius: 25px; border: 1.5px solid #ffd166; box-shadow: 0 4px 15px rgba(0,0,0,0.6); display: flex; gap: 8px; align-items: center; }
+        #zone-encheres { position: absolute; top: -52px; left: 50%; transform: translateX(-50%); z-index: 20; background: rgba(18, 21, 26, 0.95); padding: 6px 14px; border-radius: 25px; border: 1.5px solid #ffd166; box-shadow: 0 4px 15px rgba(0,0,0,0.6); display: flex; gap: 8px; align-items: center; }
          /* ZONE SUD : HAUTEUR CONSTANTE RÉSERVÉE (ZÉRO SAUT ENTRE LES DONNES !) */
         #area-south { 
             position: relative; 
@@ -403,7 +403,7 @@
         }
 
         /* ENCHERES */
-        #bid-controls { 
+        #zone-encheres {
             position: absolute; 
             top: -55px; 
             left: 50%; 
@@ -494,6 +494,7 @@
             line-height: 1.45;
             font-weight: 700;
         }
+        #pwa-install-hint { display: none; }
 
         /* MOBILE */
         @media (max-width: 850px) {
@@ -504,6 +505,7 @@
             .hand { padding-top: 18px; }
             #professor-panel { width: 100%; border-left: none; border-top: 3px solid #2d6a4f; min-height: 400px; padding: 12px; }
             .btn-sticky-container { position: relative; bottom: 0; margin: 12px 0 0 0; padding: 0; border: none; }
+            body:not(.standalone-pwa) #pwa-install-hint { display: block; }
         }
 
         @media (max-width: 767px) and (orientation: portrait) {
@@ -638,7 +640,7 @@
             #hand-south .card-wrap:first-child { margin-left: 0; }
             #hand-south .card-wrap.playable { transform: translateY(-4px); }
             #hand-south .card-wrap.playable:hover { transform: translateY(-7px); }
-            #bid-controls {
+            #zone-encheres {
                 top: -38px;
                 left: 50%;
                 width: max-content;
@@ -649,7 +651,7 @@
                 flex-wrap: nowrap;
                 overflow: visible;
             }
-            #bid-controls button, #bid-controls select {
+            #zone-encheres button, #zone-encheres select {
                 min-width: 0;
                 max-width: 100%;
                 padding: 4px 6px !important;
@@ -740,6 +742,217 @@
                 overflow-y: auto;
                 -webkit-overflow-scrolling: touch;
             }
+
+            .modal-overlay {
+                height: 100dvh;
+                max-height: 100dvh;
+                padding: 10px 14px;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            .modal-overlay > div,
+            #modal-zoom-trick .zoom-box,
+            #modal-scoreboard .zoom-box {
+                max-height: 92dvh;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                padding: 10px 14px !important;
+            }
+            #modal-zoom-trick {
+                max-height: 100dvh;
+                overflow-y: auto;
+                padding: 10px 14px;
+            }
+            #cut-controls {
+                z-index: 60;
+                max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px);
+                max-height: 92dvh;
+                padding: 10px 14px;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            #cut-controls button {
+                min-height: 34px;
+                pointer-events: auto;
+                touch-action: manipulation;
+            }
+            #cut-controls .cut-buttons {
+                max-width: 100%;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 6px;
+            }
+            #modal-welcome > div {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 7px;
+                align-content: center;
+                padding: 10px 14px !important;
+            }
+            #modal-welcome > div > :nth-child(1) { display: none; }
+            #modal-welcome > div > :nth-child(2),
+            #modal-welcome > div > :nth-child(3),
+            #modal-welcome > div > #pwa-install-hint,
+            #modal-welcome > div > button {
+                grid-column: 1 / -1;
+            }
+            #modal-welcome > div > :nth-child(2) {
+                font-size: 19px !important;
+                margin: 0 !important;
+            }
+            #modal-welcome > div > :nth-child(3) {
+                font-size: 11px !important;
+                margin: 0 !important;
+            }
+            #pwa-install-hint {
+                color: #adb5bd;
+                font-size: 10px;
+                line-height: 1.2;
+                margin: 0;
+            }
+            #modal-welcome .welcome-choice {
+                height: 100%;
+                padding: 8px !important;
+                margin: 0 !important;
+            }
+            #modal-welcome .welcome-choice > label:first-child {
+                font-size: 10px !important;
+                line-height: 1.2;
+                margin-bottom: 5px !important;
+            }
+            #modal-welcome .welcome-choice label:not(:first-child) {
+                font-size: 11px !important;
+                line-height: 1.2;
+            }
+            #modal-welcome .welcome-choice span { font-size: 11px; }
+            #modal-welcome > div > button {
+                min-height: 36px;
+                padding: 8px !important;
+                font-size: 14px !important;
+            }
+
+            #area-south { z-index: 60; }
+            #zone-encheres {
+                z-index: 60;
+                pointer-events: auto;
+                touch-action: manipulation;
+            }
+            #zone-encheres button, #zone-encheres select,
+            #btn-coinche {
+                position: relative;
+                z-index: 60;
+                min-height: 34px;
+                pointer-events: auto;
+                touch-action: manipulation;
+            }
+            .middle-row, .player-area, .player-header, .hand, .hand-side,
+            .bubble, #center-trick {
+                pointer-events: none;
+            }
+            #hand-south .card-wrap.playable,
+            #zone-encheres, #zone-encheres *,
+            #cut-controls, #cut-controls *, #last-trick-widget,
+            #replay-bar, #replay-bar *, button, select {
+                pointer-events: auto;
+                touch-action: manipulation;
+            }
+            .bubble { z-index: 45; }
+            .card-wrap.playable:hover { z-index: 5 !important; }
+
+            #last-trick-widget {
+                top: auto;
+                right: max(10px, env(safe-area-inset-right));
+                bottom: 10px;
+                left: auto;
+                z-index: 61;
+                transform: scale(0.82);
+                transform-origin: bottom right;
+            }
+
+            #area-north {
+                flex: 0 0 34px;
+                flex-direction: row;
+                justify-content: center;
+                gap: 8px;
+                width: 100%;
+                height: 34px;
+                overflow: visible;
+            }
+            #area-north .player-header {
+                margin: 0;
+                gap: 4px;
+            }
+            #area-north .player-name { padding: 2px 6px; font-size: 9px; }
+            #area-north .dealer-chip { width: 18px; height: 18px; font-size: 9px; }
+            #area-north .hand {
+                width: auto;
+                height: 28px;
+                min-height: 28px;
+                padding: 0;
+            }
+            #hand-north .card-back-wrap {
+                width: 22px;
+                height: 28px;
+                margin-left: -15px;
+            }
+            #hand-north .card-back-wrap:first-child { margin-left: 0; }
+
+            #area-west, #area-east {
+                position: absolute;
+                top: 50%;
+                z-index: 2;
+                width: clamp(38px, 7vw, 58px);
+                min-width: clamp(38px, 7vw, 58px);
+                transform: translateY(-50%);
+            }
+            #area-west { left: max(12px, env(safe-area-inset-left)); }
+            #area-east { right: max(12px, env(safe-area-inset-right)); }
+            #area-west .player-header, #area-east .player-header { margin-bottom: 3px; }
+            #area-west .player-name, #area-east .player-name {
+                max-width: 100%;
+                padding: 2px 5px;
+                font-size: 9px;
+                white-space: nowrap;
+            }
+            .hand-opponent-v .card-back-wrap {
+                width: 24px;
+                height: 34px;
+                margin-top: clamp(-28px, -7dvh, -20px);
+            }
+            .hand-opponent-v .card-back-wrap:first-child { margin-top: 0; }
+
+            #center-trick .card-wrap {
+                width: auto;
+                height: clamp(64px, 21dvh, 92px);
+                aspect-ratio: 5 / 7;
+            }
+            #area-south {
+                flex: 0 0 auto;
+                height: clamp(118px, 38dvh, 150px);
+                min-height: 0;
+                padding-bottom: 1px;
+            }
+            #name-0 { display: none; }
+            #area-south .player-header { height: 20px; margin: 0; }
+            #area-south .dealer-chip { width: 18px; height: 18px; }
+            #area-south .hand {
+                height: clamp(92px, 31dvh, 132px);
+                min-height: 0;
+                padding: 0;
+            }
+            #hand-south .card-wrap {
+                flex: 0 0 auto;
+                width: auto;
+                height: clamp(92px, 31dvh, 132px);
+                aspect-ratio: 5 / 7;
+                margin-left: clamp(-25px, -5dvh, -16px);
+            }
+            #hand-south.eight-cards .card-wrap {
+                margin-left: clamp(-34px, -7dvh, -20px);
+            }
+            #hand-south .card-wrap:first-child { margin-left: 0; }
+            #hand-south .card-wrap.playable { transform: translateY(-4px); }
+            #hand-south .card-wrap.playable:hover { transform: translateY(-7px); }
         }
     </style>
 </head>
@@ -757,8 +970,9 @@
             <p style="font-size:13px; color:#ced4da; line-height:1.5; margin-bottom:18px;">
                 Jouez une donne et retrouvez des conseils simples dans le <b>Mode Professeur</b>.
             </p>
+            <p id="pwa-install-hint">💡 Plein écran conseillé : Partager → Sur l'écran d'accueil</p>
             
-            <div style="text-align:left; background:#111418; padding:12px; border-radius:8px; margin-bottom:12px; border:1px solid #333;">
+            <div class="welcome-choice" style="text-align:left; background:#111418; padding:12px; border-radius:8px; margin-bottom:12px; border:1px solid #333;">
                 <label style="font-size:12px; font-weight:bold; color:#74c69d; display:block; margin-bottom:6px;">Niveau des partenaires et adversaires :</label>
                 <div style="margin-bottom:8px;">
                     <label style="font-size:13px; cursor:pointer; display:flex; align-items:center; gap:8px;">
@@ -775,7 +989,7 @@
                 </div>
             </div>
 
-            <div style="text-align:left; background:#111418; padding:12px; border-radius:8px; margin-bottom:18px; border:1px solid #333;">
+            <div class="welcome-choice" style="text-align:left; background:#111418; padding:12px; border-radius:8px; margin-bottom:18px; border:1px solid #333;">
                 <label style="font-size:12px; font-weight:bold; color:#74c69d; display:block; margin-bottom:6px;">Barème de décompte des points :</label>
                 <div style="margin-bottom:8px;">
                     <label style="font-size:13px; cursor:pointer; display:flex; align-items:center; gap:8px;">
@@ -956,7 +1170,7 @@
         <div class="player-area" id="area-south">
             <div id="bubble-0" class="bubble" style="display:none;"></div>
             
-            <div id="bid-controls" style="display: none;">
+            <div id="zone-encheres" class="bid-controls" style="display: none;">
                 <button class="btn-secondary" onclick="actionEnchere('passe')">Passe</button>
                 <select id="bid-valeur"></select>
                 <select id="bid-couleur">
@@ -1027,6 +1241,10 @@
     </div>
 
     <script>
+        const isStandalonePwa = window.matchMedia('(display-mode: standalone)').matches
+            || window.navigator.standalone === true;
+        document.body.classList.toggle('standalone-pwa', isStandalonePwa);
+
         let etatJeu = {};
         let boucleActive = false;
         let pliSelectionne = null;
@@ -1427,6 +1645,7 @@
             // Reconcile cards by identity so legal-move changes preserve DOM nodes.
             const southHand = document.getElementById('hand-south');
             const handCards = etatJeu.main_humain || [];
+            southHand.classList.toggle('eight-cards', handCards.length === 8);
             const existingCards = new Map(
                 Array.from(southHand.children)
                     .filter(card => card.classList.contains('card-wrap'))
@@ -1476,7 +1695,7 @@
             }
 
             // Contrôles enchères avec Surcoinche interactive & boutons fixes
-            const bidControls = document.getElementById('bid-controls');
+            const bidControls = document.getElementById('zone-encheres');
             if (etatJeu.etat === 'annonces' && etatJeu.tour === 0) {
                 bidControls.style.display = 'flex';
                 const btnPasse = bidControls.querySelector('.btn-secondary');
