@@ -105,6 +105,77 @@ class SolveurExact:
 
         return valeur
 
+    def minimax_contrat(self, mains, pli, premier, alpha, beta, val_contrat, camp_att, pts_cumules_att, belote_att):
+        """
+        Minimax exact orienté CONTRAT (Version Réparée sans double comptage) :
+        Calcule la valeur exacte de fin de manche.
+        À la feuille finale (Pli 8), la valeur est bornée à (+1000 + delta) si contrat réussi,
+        (-1000 + delta) si contrat chuté.
+        Retourne le score exact du point de vue de l'équipe 0/2 (Sud/Nord).
+        """
+        self.noeuds_visites += 1
+
+        # Cas 1 : Pli complet (4 cartes posées)
+        if len(pli) == 4:
+            gagnant, _ = gagnant_pli(pli, self.atout)
+            pts_pli = sum(points(c, self.atout) for _, c in pli)
+            cartes_restantes = sum(len(m) for m in mains)
+            if cartes_restantes == 0:
+                pts_pli += self.regles["dix_de_der"]
+
+            gain_02 = pts_pli if (gagnant % 2 == 0) else -pts_pli
+            gain_att = pts_pli if (gagnant % 2 == camp_att) else 0
+
+            # Fin de la donne (Pli 8 terminé) : évaluation du contrat !
+            if cartes_restantes == 0:
+                total_attaque = pts_cumules_att + gain_att + (self.regles["points_belote"] if belote_att else 0)
+                reussi = (total_attaque >= val_contrat)
+                est_victoire_02 = reussi if (camp_att == 0) else not reussi
+                bonus = 1000 if est_victoire_02 else -1000
+                return bonus + gain_02
+
+            # Suite de la donne (récursion propre avec transmission du cumul d'attaque)
+            score_suite = self.minimax_contrat(
+                mains, [], gagnant, alpha - gain_02, beta - gain_02,
+                val_contrat, camp_att, pts_cumules_att + gain_att, belote_att
+            )
+            return gain_02 + score_suite
+
+        # Cas 2 : Pli en cours (1, 2 ou 3 cartes, ou entame)
+        joueur = (premier + len(pli)) % 4
+        est_max = (joueur % 2 == 0)
+        couleur_demandee = pli[0][1][1] if pli else None
+        jouables = cartes_jouables(mains[joueur], pli, self.atout, joueur, self.regles)
+
+        coups_tries = self.trier_coups(jouables, couleur_demandee)
+
+        if est_max:  # Équipe 0/2 maximise
+            valeur = -99999
+            for c in coups_tries:
+                mains[joueur].remove(c)
+                pli.append((joueur, c))
+                score = self.minimax_contrat(mains, pli, premier, alpha, beta, val_contrat, camp_att, pts_cumules_att, belote_att)
+                pli.pop()
+                mains[joueur].append(c)
+                valeur = max(valeur, score)
+                alpha = max(alpha, valeur)
+                if beta <= alpha:
+                    break
+        else:        # Équipe 1/3 minimise
+            valeur = 99999
+            for c in coups_tries:
+                mains[joueur].remove(c)
+                pli.append((joueur, c))
+                score = self.minimax_contrat(mains, pli, premier, alpha, beta, val_contrat, camp_att, pts_cumules_att, belote_att)
+                pli.pop()
+                mains[joueur].append(c)
+                valeur = min(valeur, score)
+                beta = min(beta, valeur)
+                if beta <= alpha:
+                    break
+
+        return valeur
+
 def tester_vitesse_solveur():
     atout = "♠"
     print("=" * 60)

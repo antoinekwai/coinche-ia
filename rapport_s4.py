@@ -88,6 +88,12 @@ def section_annonces(doc):
     titre(doc, "Les enchères disputées et la Loi des Levées Totales", 2)
     paragraphe(
         doc,
+        "Quand les adversaires interviennent dans une couleur concurrente, la donne bascule dans "
+        "un duel bicolore. En faisant jouer **2 500 donnes réelles disputées dans les deux sens** "
+        "(chaque camp jouant successivement dans son atout sur exactement les mêmes cartes), "
+        "cinq lois mécaniques ressortent nettement :"
+    )
+    puces(doc, [
         "**L'avantage massif de choisir l'atout** : sur exactement les mêmes 4 mains, "
         "une équipe réalise en moyenne **113,2 points** quand on joue dans son atout, "
         "et l'adversaire **115,2 points** quand on joue dans le sien ! Autrement dit, dans un duel "
@@ -95,12 +101,6 @@ def section_annonces(doc):
         "Abandonner et laisser l'adversaire jouer à 80 ou 90 le laisse réussir ~9 fois sur 10, "
         "ce qui coûte en moyenne **−67 à −77 points de marque** en défense.",
 
-    )
-    puces(doc, [
-        "**La Loi des Levées Totales à la coinche** : en moyenne, un camp réalise 113,2 points dans "
-        "son atout et l'autre 115,2 points dans le sien, soit **228,4 points cumulés (+66,4 points "
-        "au-delà de 162)**. Laisser jouer l'adversaire à 80 ou 90 coûte en moyenne −67 à −77 points "
-        "de marque en défense.",
         "**Le mur du palier 110 avec 3 atouts** : un preneur détenant 3 atouts dont le partenaire "
         "a passé ne réussit à 110 que dans **23,0 % des cas** (chute plus de 3 fois sur 4). "
         "Surenchérir seul à 110 avec 3 atouts est une faute lourde.",
