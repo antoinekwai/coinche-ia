@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <link rel="manifest" href="/static/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Coinche IA — Jouer & Apprendre</title>
@@ -551,6 +553,52 @@
         .carnet-table .enc-or { color: #b45309; }
         .carnet-vide { padding: 18px; color: #5b6f94; text-align: center; font-size: 15px; }
 
+        /* MENU OPTIONS */
+        #modal-options > .md-box { max-width: 460px; text-align: left; }
+        .opt-section { padding: 9px 2px; border-bottom: 1px solid #2a303a; }
+        .opt-section:last-child { border-bottom: none; }
+        .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .opt-label { font-size: 14px; font-weight: 700; color: #e9ecef; }
+        .opt-hint { font-size: 11px; color: #adb5bd; font-weight: 400; margin-top: 2px; }
+        .opt-switch { position: relative; flex: 0 0 auto; width: 52px; height: 30px; padding: 0; border-radius: 15px; background: #495057; border: none; cursor: pointer; transition: background 0.2s; touch-action: manipulation; }
+        .opt-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.5); transition: transform 0.2s; }
+        .opt-switch[aria-checked="true"] { background: #2ec4b6; }
+        .opt-switch[aria-checked="true"]::after { transform: translateX(22px); }
+        .opt-seg { display: flex; gap: 6px; margin-top: 7px; }
+        .opt-seg button { flex: 1; min-height: 36px; padding: 6px 8px; font-size: 13px; background: #2b303c; color: #ced4da; border: 1.5px solid #495057; touch-action: manipulation; }
+        .opt-seg button.actif { background: #ffd166; color: #111; border-color: #ffd166; }
+        .opt-action { width: 100%; min-height: 38px; padding: 9px; font-size: 14px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+        .opt-danger { background: #d9480f; color: #fff; }
+        .opt-danger.confirmer { background: #e63946; box-shadow: 0 0 0 3px rgba(230,57,70,0.45); }
+        .opt-lien { display: block; text-align: center; text-decoration: none; background: #2b303c; color: #74c69d; border: 1.5px solid #74c69d; }
+        .btn-options { background: #2b303c; border: 1px solid #adb5bd; color: #fff; padding: 2px 7px; font-size: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; margin-left: 2px; touch-action: manipulation; }
+
+        /* AIDE AU COMPTAGE : points de la donne en cours (bas gauche, symétrique de PLI PRÉCÉDENT) */
+        #points-donne { display: none; position: absolute; left: 14px; bottom: 12px; z-index: 30; pointer-events: none; background: rgba(10, 14, 20, 0.86); border: 1.5px solid rgba(255, 209, 102, 0.75); border-radius: 12px; padding: 5px 12px 6px; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
+        #points-donne .pd-titre { font-size: 10px; letter-spacing: 0.4px; text-transform: uppercase; color: #adb5bd; }
+        #points-donne .pd-score { font-size: 17px; font-weight: 800; white-space: nowrap; line-height: 1.25; font-variant-numeric: tabular-nums; }
+        #points-donne .pd-nous { color: #8be0a4; }
+        #points-donne .pd-eux { color: #ff9b85; }
+        #points-donne .pd-sep { color: #868e96; font-weight: 600; margin: 0 2px; }
+        #points-donne .preneur { text-decoration: underline; text-decoration-color: #ffd166; text-underline-offset: 3px; }
+        #points-donne .pd-plis { font-size: 10px; color: #adb5bd; }
+
+        /* HALO « QUI RÉFLÉCHIT » : bot en train de jouer ou d'annoncer */
+        @keyframes botPulse {
+            0%, 100% { box-shadow: 0 0 5px rgba(255, 209, 102, 0.35); }
+            50% { box-shadow: 0 0 16px 3px rgba(255, 209, 102, 0.95); }
+        }
+        .player-name.bot-thinking { border-color: #ffd166; animation: botPulse 1.1s ease-in-out infinite; }
+
+        /* BILAN DE MATCH */
+        #modal-match > .md-box { max-width: 460px; }
+        .match-score { font-size: 34px; font-weight: 900; line-height: 1.1; margin: 2px 0 2px; font-variant-numeric: tabular-nums; }
+        .match-score .ms-nous { color: #8be0a4; }
+        .match-score .ms-eux { color: #ff9b85; }
+        .match-score .ms-sep { color: #868e96; margin: 0 8px; font-weight: 600; }
+        .match-sous { font-size: 12px; color: #adb5bd; margin-bottom: 8px; }
+        .md-foot #btn-rejouer { flex: 1; padding: 15px; font-size: 16px; background: #ffd166; color: #111; }
+
         /* MOBILE */
         @media (max-width: 850px) {
             body { flex-direction: column; height: auto; overflow-y: auto; }
@@ -857,7 +905,7 @@
                 gap: 6px;
             }
             /* Modales score : titre sur une ligne, tableau compact, boutons toujours visibles */
-            #modal-donne > .md-box, #modal-scoreboard .zoom-box.md-box {
+            #modal-donne > .md-box, #modal-scoreboard .zoom-box.md-box, #modal-options > .md-box, #modal-match > .md-box {
                 display: flex;
                 flex-direction: column;
                 max-height: 92dvh;
@@ -870,6 +918,16 @@
             .md-recap { padding: 3px 10px; margin-bottom: 5px; font-size: 11px; }
             .md-foot { margin-top: 6px; }
             .md-foot button { padding: 8px; min-height: 36px; font-size: 13px; }
+            .opt-section { padding: 5px 2px; }
+            .opt-label { font-size: 13px; }
+            .opt-seg { margin-top: 4px; }
+            .opt-seg button { min-height: 32px; padding: 4px 6px; font-size: 12px; }
+            .opt-action { min-height: 36px; padding: 6px; font-size: 13px; }
+            .match-score { font-size: 26px; }
+            .match-sous { margin-bottom: 4px; }
+            .md-foot #btn-rejouer { padding: 10px; font-size: 15px; }
+            #points-donne { left: max(10px, env(safe-area-inset-left)); bottom: 10px; padding: 3px 10px 4px; }
+            #points-donne .pd-titre { font-size: 9px; }
             .carnet-table { font-size: 13px; }
             .carnet-table th { font-size: 12px; padding: 2px 5px; }
             .carnet-table td { padding: 2px 5px; }
@@ -1260,6 +1318,7 @@
                 <span>Score : <span id="score-nous">0</span> — <span id="score-eux">0</span></span>
                 <span style="font-size:11px; color:#adb5bd;">(Obj: <span id="score-obj">1000</span>)</span>
                 <button onclick="ouvrirFeuilleMarque()" style="background:#2b303c; border:1px solid #74c69d; color:#74c69d; padding:2px 8px; font-size:11px; border-radius:10px; cursor:pointer; font-weight:bold; margin-left:4px;">📋 Feuille</button>
+                <button class="btn-options" onclick="ouvrirOptions()" title="Options" aria-label="Options">⚙️</button>
             </div>
 
             
@@ -1267,6 +1326,8 @@
 
             <div class="info-bar" id="info-message">Chargement...</div>
         </div>
+
+        <div id="points-donne"></div>
 
         <div id="replay-bar">
             <span id="replay-label">Pli <b id="replay-num">1</b>/8</span>
@@ -1387,15 +1448,75 @@
         </div>
     </div>
 
-    <!-- MODAL FIN DE MATCH -->
+    <!-- MODAL FIN DE MATCH (BILAN) -->
     <div id="modal-match" class="modal-overlay">
-        <div style="background:#1a1e24; border:2px solid #ffd166; border-radius:12px; padding:20px; max-width:440px; width:100%; text-align:center;">
-            <div id="match-header-icon" style="font-size:40px; margin-bottom:8px;">🏆</div>
-            <h2 id="match-title" style="color:#ffd166; font-size:20px; margin-bottom:12px;">Victoire !</h2>
-            <div class="score-summary-box" id="match-summary-content" style="text-align:left; line-height:1.6; margin-bottom:15px; font-size:12px;"></div>
-            <button onclick="rejouerMatch()" style="width:100%; padding:12px; font-size:14px; background:#ffd166; color:#111; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">
-                🔄 Rejouer une partie
-            </button>
+        <div class="md-box">
+            <div class="md-head">
+                <div class="md-titlerow">
+                    <div id="match-header-icon" style="font-size:40px; line-height:1.1;">🏆</div>
+                    <h2 id="match-title" style="color:#ffd166; font-size:22px; margin:0;">Victoire !</h2>
+                </div>
+                <div class="match-score" id="match-score-final"></div>
+                <div class="match-sous" id="match-sous-titre"></div>
+            </div>
+            <div class="md-scroll">
+                <div class="score-summary-box" id="match-summary-content" style="text-align:left; line-height:1.6; margin-bottom:0; font-size:12px;"></div>
+            </div>
+            <div class="md-foot">
+                <button id="btn-rejouer" onclick="rejouerMatch()">🔄 Rejouer une partie</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL OPTIONS -->
+    <div id="modal-options" class="modal-overlay" onclick="fermerOptions()">
+        <div class="md-box" onclick="event.stopPropagation()">
+            <div class="md-head" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:8px; margin-bottom:6px;">
+                <div style="font-size:18px; font-weight:bold; color:#ffd166;">⚙️ Options</div>
+                <button onclick="fermerOptions()" style="background:transparent; border:none; color:#adb5bd; font-size:18px; cursor:pointer;" aria-label="Fermer">✕</button>
+            </div>
+
+            <div class="md-scroll">
+                <div class="opt-section opt-row">
+                    <div>
+                        <div class="opt-label">🔊 Son</div>
+                        <div class="opt-hint">Bruitages des cartes, voix et gong de coinche</div>
+                    </div>
+                    <button class="opt-switch" id="opt-son" role="switch" aria-checked="true" aria-label="Son" onclick="basculerSon()"></button>
+                </div>
+
+                <div class="opt-section opt-row">
+                    <div>
+                        <div class="opt-label">🧮 Aide au comptage</div>
+                        <div class="opt-hint">Points de la donne en cours (pendant le jeu)</div>
+                    </div>
+                    <button class="opt-switch" id="opt-comptage" role="switch" aria-checked="false" aria-label="Aide au comptage" onclick="basculerComptage()"></button>
+                </div>
+
+                <div class="opt-section">
+                    <div class="opt-label">🤖 Niveau de l'IA</div>
+                    <div class="opt-seg" id="opt-niveau">
+                        <button data-val="expert" onclick="choisirNiveauIA('expert')">🧠 Jeu expert</button>
+                        <button data-val="normal" onclick="choisirNiveauIA('normal')">⚡ Jeu rapide</button>
+                    </div>
+                </div>
+
+                <div class="opt-section">
+                    <div class="opt-label">🎯 Barème</div>
+                    <div class="opt-seg" id="opt-bareme">
+                        <button data-val="contrat" onclick="choisirBareme('contrat')">Standard 1000</button>
+                        <button data-val="ffb" onclick="choisirBareme('ffb')">Officiel FFB 1500</button>
+                    </div>
+                </div>
+
+                <div class="opt-section">
+                    <button class="opt-action opt-danger" id="btn-nouvelle-partie" onclick="demanderNouvellePartie()">🔄 Nouvelle partie (0 – 0)</button>
+                </div>
+
+                <div class="opt-section">
+                    <a class="opt-action opt-lien" href="/rapport" target="_blank" rel="noopener">📖 Lire l'étude (Rapport)</a>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1411,6 +1532,36 @@
         let dernierPliCle = "";
         let modalDonneAffichee = false;
         let audioCtx = null;
+
+        // PRÉFÉRENCES PERSISTANTES (localStorage)
+        let sonActif = true;
+        let afficherPointsEnCours = false;
+        let niveauIA = 'expert';
+        let bareme = 'contrat';
+
+        function lirePref(cle, defaut) {
+            try {
+                const v = localStorage.getItem(cle);
+                return (v === null) ? defaut : v;
+            } catch (e) { return defaut; }
+        }
+        function ecrirePref(cle, valeur) {
+            try { localStorage.setItem(cle, String(valeur)); } catch (e) {}
+        }
+        function chargerPreferences() {
+            sonActif = lirePref('sonActif', 'true') !== 'false';
+            afficherPointsEnCours = lirePref('afficherPointsEnCours', 'false') === 'true';
+            const n = lirePref('niveauIA', 'expert');
+            niveauIA = (n === 'normal') ? 'normal' : 'expert';
+            const b = lirePref('bareme', 'contrat');
+            bareme = (b === 'ffb') ? 'ffb' : 'contrat';
+            // L'écran d'accueil reflète les préférences restaurées
+            const rn = document.querySelector(`input[name="radio-level"][value="${niveauIA}"]`);
+            if (rn) rn.checked = true;
+            const rb = document.querySelector(`input[name="radio-bareme"][value="${bareme}"]`);
+            if (rb) rb.checked = true;
+        }
+        chargerPreferences();
 
         // Drapeaux vocaux stricts : 1 seule fois par donne !
         let coincheVocaleFaite = false;
@@ -1443,6 +1594,7 @@
         AUDIO_TRICK_SWEEP.volume = 0.50;
 
         function playSoundSafe(audioObj) {
+            if (!sonActif) return;
             try {
                 audioObj.currentTime = 0;
                 const p = audioObj.play();
@@ -1467,6 +1619,7 @@
 
         // 4. Impact lourd et dramatique pour Coinche et Surcoinche (Gong de table)
         function playCoincheImpactSound(isSurcoinche=false) {
+            if (!sonActif) return;
             try {
                 const ctx = getAudioContext();
                 if (ctx.state === 'suspended') ctx.resume();
@@ -1547,6 +1700,7 @@
 
         // Synthèse vocale française pour Coinche, Belote, Rebelote
         function speakVoice(text) {
+            if (!sonActif) return;
             try {
                 if ('speechSynthesis' in window) {
                     window.speechSynthesis.cancel(); // Coupe immédiatement toute parole en cours !
@@ -1805,7 +1959,11 @@
             for (let i = 0; i < 4; i++) {
                 const el = document.getElementById(`name-${i}`);
                 if (el) el.classList.toggle('active', etatJeu.tour === i && etatJeu.etat !== 'debrief' && etatJeu.etat !== 'pli_termine');
+                // Halo pulsant : un bot (Ouest, Nord, Est) joue ou annonce
+                const botReflechit = (i !== 0 && etatJeu.tour === i && (etatJeu.etat === 'annonces' || etatJeu.etat === 'jeu'));
+                if (el) el.classList.toggle('bot-thinking', botReflechit);
             }
+            majCompteurPoints();
 
             // Reconcile cards by identity so legal-move changes preserve DOM nodes.
             const southHand = document.getElementById('hand-south');
@@ -1994,6 +2152,12 @@
                             couleurResult = '#e63946';
                         }
 
+                        if (etatJeu.match_termine && etatJeu.bilan_match) {
+                            iconResult = etatJeu.bilan_match.victoire ? '🏆' : '😔';
+                            titreResult = etatJeu.bilan_match.victoire ? 'Victoire !' : 'Défaite';
+                            couleurResult = etatJeu.bilan_match.victoire ? '#74c69d' : '#e63946';
+                        }
+
                         document.getElementById('donne-result-icon').innerText = iconResult;
                         document.getElementById('donne-result-title').innerText = titreResult;
                         document.getElementById('donne-result-title').style.color = couleurResult;
@@ -2067,12 +2231,13 @@
                 // Si le match est terminé, on prépare le contenu du modal mais on ne l'affiche QUE sur clic du joueur !
                 if (etatJeu.match_termine && etatJeu.bilan_match) {
                     const bm = etatJeu.bilan_match;
-                    document.getElementById('match-header-icon').innerText = bm.victoire ? '🏆' : '💀';
-                    document.getElementById('match-title').innerText = bm.victoire ? 'VICTOIRE !' : 'DÉFAITE...';
+                    document.getElementById('match-header-icon').innerText = bm.victoire ? '🏆' : '😔';
+                    document.getElementById('match-title').innerText = bm.victoire ? 'Victoire !' : 'Défaite';
                     document.getElementById('match-title').style.color = bm.victoire ? '#74c69d' : '#e63946';
+                    document.getElementById('match-score-final').innerHTML = `<span class="ms-nous">${bm.score_nous}</span><span class="ms-sep">—</span><span class="ms-eux">${bm.score_eux}</span>`;
+                    document.getElementById('match-sous-titre').innerText = `Vous — Eux · ${bm.donnes} donne${bm.donnes > 1 ? 's' : ''} jouée${bm.donnes > 1 ? 's' : ''}`;
 
                     document.getElementById('match-summary-content').innerHTML = `
-                        <div class="score-row total"><span>Score final :</span> <span>Vous ${bm.score_nous} — ${bm.score_eux} Eux</span></div>
                         <div class="score-row"><span>Donnes jouées :</span> <b>${bm.donnes}</b></div>
                         <div class="score-row"><span>Contrats (Vous) :</span> <b>${bm.contrats_nous}</b></div>
                         <div class="score-row"><span>Contrats (Eux) :</span> <b>${bm.contrats_eux}</b></div>
@@ -2670,17 +2835,136 @@
         }
 
 
-        async function rejouerMatch() {
+        // AIDE AU COMPTAGE : badge bas gauche, jamais pendant le Replay
+        function majCompteurPoints() {
+            const el = document.getElementById('points-donne');
+            if (!el) return;
+            const enJeu = (etatJeu.etat === 'jeu' || etatJeu.etat === 'pli_termine');
+            const visible = afficherPointsEnCours && enJeu && Array.isArray(etatJeu.points_manche)
+                && !document.body.classList.contains('mode-replay');
+            if (!visible) {
+                el.style.display = 'none';
+                return;
+            }
+            const [pn, pe] = etatJeu.points_manche;
+            const [ln, le] = etatJeu.plis_manche || [0, 0];
+            const camp = etatJeu.contrat ? (etatJeu.contrat.joueur % 2) : null;
+            el.innerHTML = `
+                <div class="pd-titre">Points donne</div>
+                <div class="pd-score">
+                    <span class="pd-nous${camp === 0 ? ' preneur' : ''}">Nous ${pn}</span><span class="pd-sep">—</span><span class="pd-eux${camp === 1 ? ' preneur' : ''}">${pe} Eux</span>
+                </div>
+                <div class="pd-plis">Plis ${ln} – ${le}${camp === null ? '' : ' · preneur : ' + (camp === 0 ? 'Nous' : 'Eux')}</div>
+            `;
+            el.style.display = 'block';
+        }
+
+        // MENU OPTIONS
+        function majOptionsUI() {
+            document.getElementById('opt-son').setAttribute('aria-checked', String(sonActif));
+            document.getElementById('opt-comptage').setAttribute('aria-checked', String(afficherPointsEnCours));
+            document.querySelectorAll('#opt-niveau button').forEach(b => b.classList.toggle('actif', b.dataset.val === niveauIA));
+            document.querySelectorAll('#opt-bareme button').forEach(b => b.classList.toggle('actif', b.dataset.val === bareme));
+        }
+
+        function ouvrirOptions() {
+            majOptionsUI();
+            reinitialiserConfirmationNouvellePartie();
+            document.getElementById('modal-options').style.display = 'flex';
+        }
+
+        function fermerOptions() {
+            document.getElementById('modal-options').style.display = 'none';
+            reinitialiserConfirmationNouvellePartie();
+        }
+
+        function basculerSon() {
+            sonActif = !sonActif;
+            ecrirePref('sonActif', sonActif);
+            if (!sonActif && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+            majOptionsUI();
+        }
+
+        function basculerComptage() {
+            afficherPointsEnCours = !afficherPointsEnCours;
+            ecrirePref('afficherPointsEnCours', afficherPointsEnCours);
+            majOptionsUI();
+            majCompteurPoints();
+        }
+
+        async function choisirNiveauIA(niveau) {
+            try {
+                const res = await fetch('/api/changer_niveau_ia', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ niveau })
+                });
+                if (!res.ok) return;
+                niveauIA = niveau;
+                ecrirePref('niveauIA', niveau);
+            } catch (e) { console.error("Erreur niveau IA:", e); }
+            majOptionsUI();
+        }
+
+        async function choisirBareme(nouveau) {
+            try {
+                const res = await fetch('/api/changer_bareme', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ bareme: nouveau })
+                });
+                if (!res.ok) return;
+                bareme = nouveau;
+                ecrirePref('bareme', nouveau);
+            } catch (e) { console.error("Erreur barème:", e); }
+            majOptionsUI();
+            await actualiser();
+        }
+
+        // Nouvelle partie : double appui de confirmation (1er appui = armer, 2e appui = valider)
+        let timerConfirmationPartie = null;
+        function reinitialiserConfirmationNouvellePartie() {
+            clearTimeout(timerConfirmationPartie);
+            const btn = document.getElementById('btn-nouvelle-partie');
+            if (!btn) return;
+            btn.classList.remove('confirmer');
+            btn.innerText = '🔄 Nouvelle partie (0 – 0)';
+        }
+
+        async function demanderNouvellePartie() {
+            const btn = document.getElementById('btn-nouvelle-partie');
+            if (!btn.classList.contains('confirmer')) {
+                btn.classList.add('confirmer');
+                btn.innerText = '⚠️ Appuyer à nouveau pour tout remettre à 0';
+                clearTimeout(timerConfirmationPartie);
+                timerConfirmationPartie = setTimeout(reinitialiserConfirmationNouvellePartie, 4000);
+                return;
+            }
+            fermerOptions();
+            await relancerMatch();
+        }
+
+        // Réinitialise le match (scores 0–0, feuille de marque vidée) puis lance une nouvelle donne
+        async function relancerMatch() {
             document.getElementById('modal-match').style.display = 'none';
-            await fetch('/api/rejouer_match', { method: 'POST' });
+            document.getElementById('modal-donne').style.display = 'none';
+            await fetch('/api/nouvelle_partie', { method: 'POST' });
             nouvelleDonne();
+        }
+
+        async function rejouerMatch() {
+            await relancerMatch();
         }
         async function validerAccueilEtLancer() {
             document.body.classList.add('game-active');
             getAudioContext();
             const niveau = document.querySelector('input[name="radio-level"]:checked').value;
             const baremeRadio = document.querySelector('input[name="radio-bareme"]:checked');
-            const bareme = baremeRadio ? baremeRadio.value : 'contrat';
+            const baremeChoisi = baremeRadio ? baremeRadio.value : 'contrat';
+            niveauIA = niveau;
+            bareme = baremeChoisi;
+            ecrirePref('niveauIA', niveauIA);
+            ecrirePref('bareme', bareme);
 
             await fetch('/api/changer_niveau_ia', {
                 method: 'POST',
@@ -2691,7 +2975,7 @@
             await fetch('/api/changer_bareme', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ bareme })
+                body: JSON.stringify({ bareme: baremeChoisi })
             });
 
             document.getElementById('modal-welcome').style.display = 'none';
@@ -2744,6 +3028,11 @@
     
         // GESTIONNAIRE DE RACCOURCIS CLAVIER (ENTRÉE PAR DÉFAUT)
         window.addEventListener('keydown', (e) => {
+            const modalOptions = document.getElementById('modal-options');
+            if (modalOptions && modalOptions.style.display === 'flex') {
+                if (e.key === 'Escape') fermerOptions();
+                return; // aucun raccourci de jeu pendant que les options sont ouvertes
+            }
             if (e.key === 'Enter') {
                 // 1. Si le zoom du dernier pli est ouvert -> le fermer
                 const zoomModal = document.getElementById('modal-zoom-trick');

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#175c45"/>
+      <stop offset="100%" stop-color="#0b2e22"/>
+    </radialGradient>
+  </defs>
+  <!-- Fond plein (iOS applique son propre masque arrondi) -->
+  <rect width="512" height="512" fill="url(#felt)"/>
+  <!-- Fin cadre doré discret -->
+  <rect x="28" y="28" width="456" height="456" rx="84" fill="none" stroke="#ffd166" stroke-width="6" stroke-opacity="0.45"/>
+  <!-- Petit losange doré central -->
+  <path d="M 256 244 L 268 256 L 256 268 L 244 256 Z" fill="#ffd166" fill-opacity="0.8"/>
+  <!-- Pique (Haut) -->
+  <g fill="#faf6eb">
+    <path d="M 256 86 C 256 86 202 132 202 162 C 202 182 218 194 235 194 C 245 194 252 189 256 182 C 260 189 267 194 277 194 C 294 194 310 182 310 162 C 310 132 256 86 256 86 Z"/>
+    <path d="M 251 176 Q 249 196 236 208 L 276 208 Q 263 196 261 176 Z"/>
+  </g>
+  <!-- Cœur (Droite) -->
+  <path fill="#e63946" d="M 364 312 C 364 312 308 272 308 234 C 308 212 325 198 344 198 C 355 198 361 205 364 214 C 367 205 373 198 384 198 C 403 198 420 212 420 234 C 420 272 364 312 364 312 Z"/>
+  <!-- Carreau (Gauche) -->
+  <path fill="#e63946" d="M 148 198 Q 164 236 196 256 Q 164 276 148 314 Q 132 276 100 256 Q 132 236 148 198 Z"/>
+  <!-- Trèfle (Bas) -->
+  <g fill="#faf6eb">
+    <circle cx="256" cy="332" r="24"/>
+    <circle cx="228" cy="366" r="24"/>
+    <circle cx="284" cy="366" r="24"/>
+    <circle cx="256" cy="360" r="16"/>
+    <path d="M 251 364 Q 249 396 236 416 L 276 416 Q 263 396 261 364 Z"/>
+  </g>
+</svg>

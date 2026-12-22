@@ -6,7 +6,7 @@ import uuid
 import random
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from flask import Flask, render_template, jsonify, request, session
+from flask import Flask, render_template, jsonify, request, session, send_file, abort
 from regles import REGLES_STANDARD
 from moteur import cartes_jouables, gagnant_pli, points, equipe_belote, decompte, COULEURS, RANGS
 from jouer import trier_main
@@ -654,8 +654,19 @@ def get_etat():
     bareme = data.get("bareme", "contrat")
     obj = 1500 if bareme == "ffb" else 1000
 
+    # Aide au comptage : points de cartes des plis terminés de la donne en cours (+20 si belote annoncée)
+    points_manche = [0, 0]
+    plis_manche = [0, 0]
+    if partie["etat"] in ("jeu", "pli_termine"):
+        points_manche = list(partie["pts_cartes"])
+        plis_manche = list(partie["plis_faits"])
+        if partie.get("joueur_belote") is not None and partie.get("belote_etape", 0) >= 1:
+            points_manche[partie["joueur_belote"] % 2] += 20
+
     return jsonify({
         "etat": partie["etat"],
+        "points_manche": points_manche,
+        "plis_manche": plis_manche,
         "donneur": partie["donneur"],
         "scores": partie["scores"],
         "score_objectif": obj,
@@ -872,8 +883,10 @@ def test_cartes():
     return render_template("test_cartes.html")
 
 
+@app.route("/api/nouvelle_partie", methods=["POST"])
 @app.route("/api/rejouer_match", methods=["POST"])
 def route_rejouer_match():
+    """Réinitialise complètement le match : scores 0–0, feuille de marque vidée, nouvelle donne."""
     partie, bots, data = obtenir_session()
     partie["scores"] = [0, 0]
     partie["donneur"] = 0
@@ -896,7 +909,24 @@ def route_rejouer_match():
         "bonnes_encheres_humain": 0
     }
     demarrer_nouvelle_donne(partie)
-    return jsonify({"succes": True})
+    return jsonify({"succes": True, "scores": list(partie["scores"])})
+
+
+@app.route("/rapport")
+def route_rapport():
+    """Sert l'étude : PDF si disponible (ouvert dans l'onglet), sinon DOCX (téléchargement), sinon 404."""
+    racine = Path(__file__).resolve().parent
+    pdf = racine / "static" / "rapport_coinche.pdf"
+    docx = racine / "rapport_coinche.docx"
+    if pdf.is_file():
+        return send_file(pdf, mimetype="application/pdf", download_name="rapport_coinche.pdf")
+    if docx.is_file():
+        return send_file(
+            docx, as_attachment=True, download_name="rapport_coinche.docx",
+            mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+    abort(404)
+
 
 @app.route("/health")
 def health():
