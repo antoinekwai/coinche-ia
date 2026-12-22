@@ -7,6 +7,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Coinche IA — Jouer & Apprendre</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { background: #12151a; color: #fff; display: flex; height: 100vh; overflow: hidden; }
@@ -402,10 +405,13 @@
             transform: translateY(-8px); /* Légèrement levée en permanence quand jouable */
             box-shadow: 0 8px 18px rgba(0,0,0,0.6), 0 0 12px rgba(255, 209, 102, 0.7);
         }
-        .card-wrap.playable:hover { 
-            transform: translateY(-16px); /* Monte doucement au survol sans sauter */
-            z-index: 70 !important; 
-            box-shadow: 0 12px 24px rgba(0,0,0,0.8), 0 0 16px #ffd166; 
+        /* Survol réservé aux vrais pointeurs : sur iPhone/iPad, :hover reste collé après un tap */
+        @media (hover: hover) and (pointer: fine) {
+            .card-wrap.playable:hover { 
+                transform: translateY(-16px); /* Monte doucement au survol sans sauter */
+                z-index: 70 !important; 
+                box-shadow: 0 12px 24px rgba(0,0,0,0.8), 0 0 16px #ffd166; 
+            }
         }
 
         /* ENCHERES */
@@ -516,12 +522,43 @@
         }
         #pwa-install-hint { display: none; }
 
+        /* MODALES SCORE : FLEXBOX VERROUILLÉE (en-tête fixe / tableau scrollable / pied fixe) */
+        .md-box { display: flex; flex-direction: column; max-height: 92vh; max-height: 92dvh; overflow: hidden; background: #1a1e24; border: 2px solid #ffd166; border-radius: 14px; padding: 18px; width: 95%; max-width: 620px; text-align: center; box-shadow: 0 8px 25px rgba(0,0,0,0.8); }
+        #modal-scoreboard .zoom-box.md-box { max-width: 580px; align-items: stretch; background: #151920; border-color: #74c69d; }
+        .md-head, .md-foot { flex-shrink: 0; }
+        .md-titlerow { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 8px; }
+        #donne-result-icon { font-size: 34px; line-height: 1.1; }
+        #donne-result-title { font-size: 20px; margin: 0; }
+        .md-recap { background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 6px 12px; margin-bottom: 8px; font-size: 12px; display: flex; justify-content: space-around; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .md-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+        .md-foot { display: flex; gap: 10px; margin-top: 10px; }
+        .md-foot button { flex: 1; padding: 12px; font-size: 13px; color: #fff; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
+        .md-foot #btn-donne-analyser { background: #495057; }
+        .md-foot #btn-donne-suivante { flex: 1.2; background: #2ec4b6; }
+
+        /* « FEUILLE ÉCRITE AU STYLO » : carnet de score posé sur le tapis */
+        .carnet { background: #faf6eb; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.5); color: #1b3c7a; text-align: left; }
+        .carnet, .carnet * { font-family: 'Patrick Hand', cursive, sans-serif; font-variant-numeric: tabular-nums; }
+        .carnet-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; text-align: center; }
+        .carnet-table th { position: sticky; top: 0; z-index: 2; background: #f1ead6; color: #163366; font-weight: 400; font-size: 14px; padding: 5px 6px; border-bottom: 2px solid #1b3c7a; }
+        .carnet-table td { padding: 4px 6px; border-bottom: 1px solid #dbe6f2; color: #1b3c7a; }
+        .carnet-table .sep { border-left: 1px solid #b9c8e0; }
+        .carnet-table td.num { color: #5b6f94; }
+        .carnet-table td.contrat { text-align: left; }
+        .carnet-table tr.derniere td { background: rgba(253, 224, 71, 0.35); }
+        .carnet-table .enc-vert { color: #15803d; }
+        .carnet-table .enc-rouge { color: #b91c1c; }
+        .carnet-table .enc-or { color: #b45309; }
+        .carnet-vide { padding: 18px; color: #5b6f94; text-align: center; font-size: 15px; }
+
         /* MOBILE */
         @media (max-width: 850px) {
             body { flex-direction: column; height: auto; overflow-y: auto; }
             #table-container { height: 100vh; min-height: 540px; padding: 6px; }
             .card-wrap { width: 62px; height: 90px; margin-left: -24px; }
-            .card-wrap.playable:hover { transform: translateY(-16px) scale(1.08); z-index: 60 !important; }
+            @media (hover: hover) and (pointer: fine) {
+                .card-wrap.playable:hover { transform: translateY(-16px) scale(1.08); z-index: 60 !important; }
+            }
             .hand { padding-top: 18px; }
             #professor-panel { width: 100%; border-left: none; border-top: 3px solid #2d6a4f; min-height: 400px; padding: 12px; }
             .btn-sticky-container { position: relative; bottom: 0; margin: 12px 0 0 0; padding: 0; border: none; }
@@ -650,7 +687,9 @@
             }
             #hand-south .card-wrap:first-child { margin-left: 0; }
             #hand-south .card-wrap.playable { transform: translateY(-4px); }
-            #hand-south .card-wrap.playable:hover { transform: translateY(-7px); }
+            @media (hover: hover) and (pointer: fine) {
+                #hand-south .card-wrap.playable:hover { transform: translateY(-7px); }
+            }
             #zone-encheres {
                 top: -50px;
                 left: 50%;
@@ -743,18 +782,17 @@
                 left: auto;
                 right: max(8px, env(safe-area-inset-right));
                 bottom: max(6px, env(safe-area-inset-bottom));
-                width: 92px;
-                max-width: 92px;
-                flex-wrap: wrap;
+                width: auto;
+                max-width: none;
+                flex-wrap: nowrap;
                 justify-content: center;
-                white-space: normal;
-                gap: 3px;
-                padding: 4px;
-                border-radius: 12px;
+                white-space: nowrap;
+                gap: 4px;
+                padding: 3px 5px;
+                border-radius: 14px;
                 z-index: 62;
             }
-            .mode-replay #replay-bar > span { flex: 1 0 100%; text-align: center; }
-            .mode-replay #replay-bar button { min-height: 28px; }
+            .mode-replay #replay-bar button { min-height: 28px; min-width: 30px; }
             /* Pli central du replay : cartes réduites, Ouest/Est rapprochés du centre pour ne pas couvrir les mains ouvertes */
             .mode-replay #center-trick {
                 --tc-h: clamp(50px, 16dvh, 68px);
@@ -818,6 +856,23 @@
                 justify-content: center;
                 gap: 6px;
             }
+            /* Modales score : titre sur une ligne, tableau compact, boutons toujours visibles */
+            #modal-donne > .md-box, #modal-scoreboard .zoom-box.md-box {
+                display: flex;
+                flex-direction: column;
+                max-height: 92dvh;
+                overflow: hidden;
+                padding: 8px 12px !important;
+            }
+            .md-titlerow { flex-direction: row; justify-content: center; gap: 8px; margin-bottom: 4px; }
+            #donne-result-icon { font-size: 20px; }
+            #donne-result-title { font-size: 16px; }
+            .md-recap { padding: 3px 10px; margin-bottom: 5px; font-size: 11px; }
+            .md-foot { margin-top: 6px; }
+            .md-foot button { padding: 8px; min-height: 36px; font-size: 13px; }
+            .carnet-table { font-size: 13px; }
+            .carnet-table th { font-size: 12px; padding: 2px 5px; }
+            .carnet-table td { padding: 2px 5px; }
             #modal-welcome > div {
                 display: grid;
                 grid-template-columns: 1fr 1fr;
@@ -895,7 +950,9 @@
             .bubble { z-index: 45; }
             /* Sud : centrée juste au-dessus de la barre d'enchères, indépendamment de son flux flex */
             #bubble-0 { bottom: calc(100% + 54px); left: 50%; right: auto; top: auto; transform: translateX(-50%); }
-            .card-wrap.playable:hover { z-index: 5 !important; }
+            @media (hover: hover) and (pointer: fine) {
+                .card-wrap.playable:hover { z-index: 5 !important; }
+            }
 
             #last-trick-widget {
                 top: auto;
@@ -1043,7 +1100,9 @@
             }
             #hand-south .card-wrap:first-child { margin-left: 0; }
             #hand-south .card-wrap.playable { transform: translateY(-4px); }
-            #hand-south .card-wrap.playable:hover { transform: translateY(-7px); }
+            @media (hover: hover) and (pointer: fine) {
+                #hand-south .card-wrap.playable:hover { transform: translateY(-7px); }
+            }
         }
     </style>
 </head>
@@ -1105,18 +1164,22 @@
 
     <!-- POP-UP FIN DE DONNE -->
     <div id="modal-donne" class="modal-overlay">
-        <div style="background:#1a1e24; border:2px solid #ffd166; border-radius:14px; padding:22px; max-width:620px; width:95%; text-align:center; box-shadow:0 8px 25px rgba(0,0,0,0.8);">
+        <div class="md-box">
+            <div class="md-head">
+                <div class="md-titlerow">
+                    <div id="donne-result-icon">🎉</div>
+                    <h2 id="donne-result-title" style="color:#ffd166;">Donne Terminée</h2>
+                </div>
+                <div id="modal-donne-recap"></div>
+            </div>
 
-            <div id="donne-result-icon" style="font-size:36px; margin-bottom:6px;">🎉</div>
-            <h2 id="donne-result-title" style="color:#ffd166; font-size:20px; margin-bottom:12px;">Donne Terminée</h2>
-            
-            <div class="score-summary-box" id="modal-donne-summary" style="text-align:left; line-height:1.6; margin-bottom:16px; font-size:13px;"></div>
+            <div class="md-scroll carnet" id="modal-donne-summary"></div>
 
-            <div style="display:flex; gap:10px;">
-                <button onclick="fermerModalDonneEtAnalyser()" style="flex:1; padding:12px; font-size:13px; background:#495057; color:#fff; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">
+            <div class="md-foot">
+                <button id="btn-donne-analyser" onclick="fermerModalDonneEtAnalyser()">
                     🔍 Analyser la donne
                 </button>
-                <button onclick="nouvelleDonneDepuisModal()" style="flex:1.2; padding:12px; font-size:13px; background:#2ec4b6; color:#fff; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">
+                <button id="btn-donne-suivante" onclick="nouvelleDonneDepuisModal()">
                     Donne Suivante ➔
                 </button>
             </div>
@@ -1125,23 +1188,23 @@
 
     <!-- MODAL FEUILLE DE MARQUE TRADITIONNELLE -->
     <div id="modal-scoreboard" class="modal-overlay" onclick="fermerFeuilleMarque()">
-        <div class="zoom-box" style="max-width: 580px; width: 95%; background: #151920; border: 2px solid #74c69d; padding: 20px;" onclick="event.stopPropagation()">
-            <div style="display:flex; justify-content:space-between; align-items:center; width:100%; border-bottom:1px solid #333; padding-bottom:8px; margin-bottom:12px;">
+        <div class="zoom-box md-box" onclick="event.stopPropagation()">
+            <div class="md-head" style="display:flex; justify-content:space-between; align-items:center; width:100%; border-bottom:1px solid #333; padding-bottom:8px; margin-bottom:10px;">
                 <div style="font-size:18px; font-weight:bold; color:#ffd166;">📋 Feuille de Marque Officielle</div>
                 <button onclick="fermerFeuilleMarque()" style="background:transparent; border:none; color:#adb5bd; font-size:18px; cursor:pointer;">✕</button>
             </div>
 
-            <div style="max-height: 380px; overflow-y: auto; width: 100%;">
-                <table style="width: 100%; font-size: 12px; border-collapse: collapse; text-align: center;">
+            <div class="md-scroll carnet" id="scoreboard-scroll">
+                <table class="carnet-table">
                     <thead>
-                        <tr style="background: #1f2530; color: #74c69d; border-bottom: 2px solid #74c69d;">
-                            <th style="padding: 6px;">#</th>
-                            <th style="padding: 6px;">Donneur</th>
-                            <th style="padding: 6px;">Contrat</th>
-                            <th style="padding: 6px; color: #ffd166; border-left: 1px solid #333;">NOUS (pts)</th>
-                            <th style="padding: 6px; color: #ffd166;">Total</th>
-                            <th style="padding: 6px; color: #e63946; border-left: 1px solid #333;">EUX (pts)</th>
-                            <th style="padding: 6px; color: #e63946;">Total</th>
+                        <tr>
+                            <th>#</th>
+                            <th>Donneur</th>
+                            <th>Contrat</th>
+                            <th>NOUS (pts)</th>
+                            <th>Total</th>
+                            <th class="sep">EUX (pts)</th>
+                            <th>Total</th>
                         </tr>
                     </thead>
                     <tbody id="scoreboard-body">
@@ -1150,9 +1213,9 @@
                 </table>
             </div>
 
-            <div style="margin-top: 14px; display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 11px; color: #adb5bd;">
-                <span>★ = Capot réalisé sans annonce (+250)</span>
-                <button onclick="fermerFeuilleMarque()" style="padding:6px 18px; background:#495057; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:bold;">Fermer</button>
+            <div class="md-foot" style="justify-content: space-between; align-items: center; font-size: 11px; color: #adb5bd;">
+                <span style="text-align:left;">★ = Capot réalisé sans annonce (+250)</span>
+                <button onclick="fermerFeuilleMarque()" style="flex:0 0 auto; padding:6px 18px; background:#495057; font-size:13px;">Fermer</button>
             </div>
         </div>
     </div>
@@ -1209,7 +1272,6 @@
             <span id="replay-label">Pli <b id="replay-num">1</b>/8</span>
             <button onclick="changerPliReplay(-1)">◀</button>
             <button onclick="changerPliReplay(1)">▶</button>
-            <button style="background:#e63946; color:#fff;" onclick="quitterReplay()">✕ Quitter l'analyse</button>
 
         </div>
 
@@ -1437,6 +1499,31 @@
             document.getElementById('modal-match').style.display = 'flex';
         }
 
+        // Ligne de la feuille de marque « au stylo » (modale de fin de donne ET feuille de marque)
+        function ligneCarnetHtml(row, estDerniere) {
+            const mult = row.coinche === 2 ? ' <span class="enc-rouge">×3</span>' : (row.coinche === 1 ? ' <span class="enc-rouge">×2</span>' : '');
+            const statut = row.reussi ? '<span class="enc-vert">✓</span>' : '<span class="enc-rouge">✗</span>';
+            const etoile = (cote) => (row.etoile_capot === cote) ? '<span class="enc-or" title="Capot non annoncé !">★</span> ' : '';
+            const gain = (m) => (m > 0 ? ' class="enc-vert"' : '');
+            return `
+                <tr class="${estDerniere ? 'derniere' : ''}">
+                    <td class="num">${row.donne}</td>
+                    <td>${row.donneur}</td>
+                    <td class="contrat">${row.contrat} (${row.preneur})${mult} ${statut}</td>
+                    <td${gain(row.marque_nous)}>${etoile(0)}+${row.marque_nous}</td>
+                    <td>${row.total_nous}</td>
+                    <td class="sep${row.marque_eux > 0 ? ' enc-vert' : ''}">${etoile(1)}+${row.marque_eux}</td>
+                    <td>${row.total_eux}</td>
+                </tr>`;
+        }
+
+        // Toujours montrer la dernière donne et le total cumulé
+        function scrollerEnBas(el) {
+            if (!el) return;
+            el.scrollTop = el.scrollHeight;
+            requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+        }
+
         function ouvrirFeuilleMarque() {
             document.body.classList.add('scoreboard-open');
             const modal = document.getElementById('modal-scoreboard');
@@ -1444,31 +1531,12 @@
             const liste = etatJeu.feuille_marque || [];
 
             if (liste.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" style="padding: 20px; color: #adb5bd;">Aucune donne terminée pour l'instant.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="carnet-vide">Aucune donne terminée pour l'instant.</td></tr>`;
             } else {
-                tbody.innerHTML = liste.map(row => {
-                    const coincheBadge = row.coinche === 2 ? ' <span style="color:#e63946; font-weight:bold;">x3</span>' : (row.coinche === 1 ? ' <span style="color:#e63946; font-weight:bold;">x2</span>' : '');
-                    const statutIcon = row.reussi ? '✅' : '❌';
-
-                    const etoileNous = (row.etoile_capot === 0) ? '<span style="color:#ffd166; font-weight:bold;" title="Capot non annoncé !">★</span> ' : '';
-                    const etoileEux  = (row.etoile_capot === 1) ? '<span style="color:#ffd166; font-weight:bold;" title="Capot non annoncé !">★</span> ' : '';
-
-                    const bgRow = (row.donne % 2 === 0) ? 'background: rgba(255,255,255,0.02);' : '';
-
-                    return `
-                        <tr style="border-bottom: 1px solid #28303d; ${bgRow}">
-                            <td style="padding: 6px; color: #888;">${row.donne}</td>
-                            <td style="padding: 6px;">${row.donneur}</td>
-                            <td style="padding: 6px; font-weight: bold;">${row.contrat} (${row.preneur})${coincheBadge} ${statutIcon}</td>
-                            <td style="padding: 6px; font-weight: bold; color: #74c69d; border-left: 1px solid #333;">${etoileNous}+${row.marque_nous}</td>
-                            <td style="padding: 6px; color: #ffd166; font-weight: bold;">${row.total_nous}</td>
-                            <td style="padding: 6px; font-weight: bold; color: #e76f51; border-left: 1px solid #333;">${etoileEux}+${row.marque_eux}</td>
-                            <td style="padding: 6px; color: #ffd166; font-weight: bold;">${row.total_eux}</td>
-                        </tr>
-                    `;
-                }).join('');
+                tbody.innerHTML = liste.map((row, idx) => ligneCarnetHtml(row, idx === liste.length - 1)).join('');
             }
             modal.style.display = 'flex';
+            scrollerEnBas(document.getElementById('scoreboard-scroll'));
         }
 
         function fermerFeuilleMarque() {
@@ -1884,7 +1952,7 @@
                     if (!modalDonneAffichee) {
                         modalDonneAffichee = true;
                         // Si le match est terminé, le bouton propose de voir le bilan
-                        const btnSuivant = document.querySelector('#modal-donne button[onclick*="nouvelleDonneDepuisModal"]');
+                        const btnSuivant = document.getElementById('btn-donne-suivante');
                         if (btnSuivant) {
                             if (etatJeu.match_termine) {
                                 btnSuivant.innerText = "🏆 Voir le Bilan du Match ➔";
@@ -1934,63 +2002,38 @@
                         const liste = etatJeu.feuille_marque || [];
                         const derRow = liste.length > 0 ? liste[liste.length - 1] : null;
 
-                        // 1. Bandeau concis des points et plis réalisés sur la donne
-                        let recapMeneHtml = '';
-                        if (b) {
-                            recapMeneHtml = `
-                                <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 7px 12px; margin-bottom: 10px; font-size: 12px; display: flex; justify-content: space-around; align-items: center;">
-                                    <span>Points : <b>Vous ${b.pts_nous}</b> — <b>${b.pts_eux} Eux</b></span>
-                                    <span style="color:#555;">|</span>
-                                    <span>Plis : <b>${b.plis_nous}</b> — <b>${b.plis_eux}</b></span>
-                                    ${b.belote && b.belote !== 'Aucune' ? `<span style="color:#555;">|</span><span style="color:#ffd166;">📢 ${b.belote}</span>` : ''}
-                                </div>
-                            `;
-                        }
-
-                        // 2. Le tableau de la feuille de match officielle (sans répétition du total en bas)
-                        const tableHtml = `
-                            ${recapMeneHtml}
-                            <div style="max-height: 200px; overflow-y: auto; margin-bottom: 12px; border: 1px solid #333; border-radius: 8px;">
-                                <table style="width: 100%; font-size: 11px; border-collapse: collapse; text-align: center;">
-                                    <thead>
-                                        <tr style="background: #1f2530; color: #74c69d; border-bottom: 2px solid #74c69d;">
-                                            <th style="padding: 5px;">#</th>
-                                            <th style="padding: 5px;">Donneur</th>
-                                            <th style="padding: 5px;">Contrat</th>
-                                            <th style="padding: 5px; color: #ffd166; border-left: 1px solid #333;">NOUS</th>
-                                            <th style="padding: 5px; color: #ffd166;">Total</th>
-                                            <th style="padding: 5px; color: #e63946; border-left: 1px solid #333;">EUX</th>
-                                            <th style="padding: 5px; color: #e63946;">Total</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${liste.map((row, idx) => {
-                                            const estDerniere = (idx === liste.length - 1);
-                                            const coincheBadge = row.coinche === 2 ? ' <span style="color:#e63946; font-weight:bold;">x3</span>' : (row.coinche === 1 ? ' <span style="color:#e63946; font-weight:bold;">x2</span>' : '');
-                                            const statutIcon = row.reussi ? '✅' : '❌';
-                                            const etoileNous = (row.etoile_capot === 0) ? '<span style="color:#ffd166; font-weight:bold;">★</span> ' : '';
-                                            const etoileEux  = (row.etoile_capot === 1) ? '<span style="color:#ffd166; font-weight:bold;">★</span> ' : '';
-                                            const highlight = estDerniere ? 'background: rgba(255, 209, 102, 0.15); font-weight: bold; border: 1.5px solid #ffd166;' : (idx % 2 === 0 ? 'background: rgba(255,255,255,0.02);' : '');
-
-                                            return `
-                                                <tr style="border-bottom: 1px solid #28303d; ${highlight}">
-                                                    <td style="padding: 5px; color: #888;">${row.donne}</td>
-                                                    <td style="padding: 5px;">${row.donneur}</td>
-                                                    <td style="padding: 5px;">${row.contrat} (${row.preneur})${coincheBadge} ${statutIcon}</td>
-                                                    <td style="padding: 5px; color: #74c69d; border-left: 1px solid #333;">${etoileNous}+${row.marque_nous}</td>
-                                                    <td style="padding: 5px; color: #ffd166;">${row.total_nous}</td>
-                                                    <td style="padding: 5px; color: #e76f51; border-left: 1px solid #333;">${etoileEux}+${row.marque_eux}</td>
-                                                    <td style="padding: 5px; color: #ffd166;">${row.total_eux}</td>
-                                                </tr>
-                                            `;
-                                        }).join('')}
-                                    </tbody>
-                                </table>
+                        // 1. Bandeau concis des points et plis réalisés sur la donne (en-tête fixe)
+                        document.getElementById('modal-donne-recap').innerHTML = `
+                            <div class="md-recap">
+                                <span>Points : <b>Vous ${b.pts_nous}</b> — <b>${b.pts_eux} Eux</b></span>
+                                <span style="color:#555;">|</span>
+                                <span>Plis : <b>${b.plis_nous}</b> — <b>${b.plis_eux}</b></span>
+                                ${b.belote && b.belote !== 'Aucune' ? `<span style="color:#555;">|</span><span style="color:#ffd166;">📢 ${b.belote}</span>` : ''}
                             </div>
                         `;
 
-                        document.getElementById('modal-donne-summary').innerHTML = tableHtml;
+                        // 2. Feuille de match « au stylo » (zone scrollable, en-tête de colonnes collant)
+                        document.getElementById('modal-donne-summary').innerHTML = `
+                            <table class="carnet-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Donneur</th>
+                                        <th>Contrat</th>
+                                        <th>NOUS</th>
+                                        <th>Total</th>
+                                        <th class="sep">EUX</th>
+                                        <th>Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${liste.map((row, idx) => ligneCarnetHtml(row, idx === liste.length - 1)).join('')}
+                                </tbody>
+                            </table>
+                        `;
+
                         document.getElementById('modal-donne').style.display = 'flex';
+                        scrollerEnBas(document.getElementById('modal-donne-summary'));
 
                     }
                 }
@@ -2657,16 +2700,37 @@
 
         async function exporterDonne() {
             const btn = document.getElementById('btn-export');
+            const retablir = () => { setTimeout(() => { btn.innerText = "📋 Exporter"; }, 2500); };
             btn.innerText = "⏳...";
             try {
                 const res = await fetch('/api/export_donne');
                 const data = await res.json();
-                await navigator.clipboard.writeText(data.texte);
-                btn.innerText = "✅ Copié !";
-                setTimeout(() => { btn.innerText = "📋 Exporter"; }, 2500);
+                const rapportTexte = data.texte;
+                const sujet = "Analyse Coinche IA";
+                const tactile = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0;
+
+                if (tactile && navigator.share) {
+                    // Mobile : feuille de partage native (Mail, Notes, Messages...)
+                    try {
+                        await navigator.share({ title: sujet, text: rapportTexte });
+                        btn.innerText = "✅ Partagé !";
+                    } catch (errPartage) {
+                        if (errPartage && errPartage.name === 'AbortError') {
+                            btn.innerText = "📋 Exporter"; // partage annulé par l'utilisateur
+                            return;
+                        }
+                        // Partage refusé : repli sur le client mail
+                        window.location.href = `mailto:?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(rapportTexte)}`;
+                        btn.innerText = "✉️ Mail";
+                    }
+                } else {
+                    await navigator.clipboard.writeText(rapportTexte);
+                    btn.innerText = "✅ Copié !";
+                }
+                retablir();
             } catch (err) {
                 btn.innerText = "❌ Erreur";
-                setTimeout(() => { btn.innerText = "📋 Exporter"; }, 2500);
+                retablir();
             }
         }
 
