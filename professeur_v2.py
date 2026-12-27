@@ -11,8 +11,8 @@ from detective_v3 import imaginer_v3
 from ia_joueur import cartes_sont_equivalentes_rapide
 from bot_mc_ia_v6 import BotMCIAv6, FICHIER_V6_RESEAU
 from bot_champion_v8 import BotChampionV8
+from ia_encheres_v12 import JoueurEncheresV12
 from ia_encheres_pro import (
-    JoueurEncheresPro,
     candidats_encheres_chaudes,
     est_situation_chaude,
 )
@@ -457,10 +457,7 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
     sys_v2 = SysV2()
 
     regles_act = VARIANTE_POINTS_FAITS if bareme != "contrat" else REGLES_STANDARD
-    bot_v9_enc = JoueurEncheresPro(
-        fichier_encheres_pro=str(_ROOT / "ia_encheres_pro_v2.pt"),
-        marge_derogation_pts=20.0,
-    )
+    bot_v9_enc = JoueurEncheresV12(lambda_lcb=1.0, marge_derogation_pts=20.0)
 
 
     notes_actions = []

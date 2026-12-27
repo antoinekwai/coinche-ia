@@ -13,7 +13,7 @@ from jouer import trier_main
 import paquet
 from bot_mc_ia import BotMCIA
 from bot_mc_ia_v6 import FICHIER_V6_RESEAU as _FICHIER_V6_RESEAU
-from bot_champion_v11 import BotChampionV11
+from bot_champion_v12 import BotChampionV12
 from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain
@@ -25,8 +25,8 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "coinche-cle-secrete-production-2026")
 
 
-class BotGrandMaitre(BotChampionV11):
-    nom = "Grand Maître (V11)"
+class BotGrandMaitre(BotChampionV12):
+    nom = "Grand Maître (V12)"
 
 
 
@@ -192,7 +192,7 @@ def finaliser_distribution_apres_coupe(partie):
 
 
 def executer_un_coup_bot_enchere(partie, bots, bareme="contrat"):
-    # mode_score = barème de la session : le Match Play (V11) en déduit l'objectif 1000/1500
+    # mode_score = barème de la session : le Match Play (V12) en déduit l'objectif 1000/1500
     regles = dict(REGLES_STANDARD, mode_score=bareme)
     j = partie["tour"]
     bot = bots[j]
@@ -819,7 +819,7 @@ def route_export_donne():
     ]
     noms_niveaux = {
         "normal": "IA Rapide (Réseau V2)",
-        "expert": "Grand Maître (V11)",
+        "expert": "Grand Maître (V12)",
         "coop": "Bot-Coop"
     }
     lignes.append(f"\nNiveau des bots : {noms_niveaux.get(data.get('niveau', 'coop'))}")
@@ -935,7 +935,7 @@ def route_rapport():
 
 @app.route("/health")
 def health():
-    return {"status": "ok", "champion": "V11"}, 200
+    return {"status": "ok", "champion": "V12"}, 200
 
 
 port = int(os.environ.get("PORT", 5001))
