@@ -10,12 +10,11 @@ __pycache__/
 *.pyc
 .DS_Store
 *.tmp
+*.tmp.*
 ~$*
 *.jsonl
-__pycache__/
-.DS_Store
-~$*
-*.jsonl
-__pycache__/
-.DS_Store
-*.npz
+
+# Bibliotheque C++ compilee (recompilee au demarrage) et brouillons V11
+libsolveur_rapide.*
+ia_carte_v11*.pt
+bot_v11_proto.py

@@ -69,7 +69,8 @@ def _compile_library():
     cache_dir.mkdir(parents=True, exist_ok=True)
     library = cache_dir / f"libsolveur_rapide{suffix}"
     if not library.exists() or _SOURCE.stat().st_mtime_ns > library.stat().st_mtime_ns:
-        temporary_library = library.with_name(library.name + ".tmp")
+        # Fichier temporaire unique par processus : pas de collision entre workers.
+        temporary_library = library.with_name(f"{library.name}.tmp.{os.getpid()}")
         command = [
             os.environ.get("CXX", "c++"), "-O3", "-std=c++17", "-shared", "-fPIC",
         ]
@@ -81,8 +82,11 @@ def _compile_library():
             sdk_include = Path(sdk_result.stdout.strip()) / "usr/include/c++/v1"
             command.extend(["-isystem", str(sdk_include)])
         command.extend([str(_SOURCE), "-o", str(temporary_library)])
-        subprocess.run(command, check=True, cwd=_ROOT)
-        temporary_library.replace(library)
+        try:
+            subprocess.run(command, check=True, cwd=_ROOT)
+            os.replace(temporary_library, library)
+        finally:
+            temporary_library.unlink(missing_ok=True)
     return library
 
 
@@ -125,6 +129,13 @@ def _GET_LIB():
                     ctypes.c_int, ctypes.c_int, ctypes.c_int,
                 ]
                 library.cpp_taux_capot_mondes.restype = ctypes.c_double
+                library.cpp_taux_capot_coups.argtypes = [
+                    ctypes.c_int, uint32_ptr, int_ptr, int_ptr, ctypes.c_int,
+                    ctypes.c_int, ctypes.c_int, int_ptr, ctypes.c_int,
+                    ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                    ctypes.POINTER(ctypes.c_double),
+                ]
+                library.cpp_taux_capot_coups.restype = None
                 library.cpp_evaluer_coups_mondes.argtypes = [
                     ctypes.c_int, uint32_ptr, int_ptr, int_ptr, ctypes.c_int,
                     ctypes.c_int, ctypes.c_int, int_ptr, ctypes.c_int,
@@ -134,6 +145,10 @@ def _GET_LIB():
                     ctypes.POINTER(ctypes.c_double),
                 ]
                 library.cpp_evaluer_coups_mondes.restype = None
+                library.cpp_evaluer_coups_imparfait.argtypes = (
+                    library.cpp_evaluer_coups_mondes.argtypes
+                )
+                library.cpp_evaluer_coups_imparfait.restype = None
                 _LIB = library
     return _LIB
 
@@ -227,6 +242,41 @@ class SolveurExactCPP:
             int(camp_att), monter, couper,
         )
 
+    def taux_capot_coups(self, mondes_mains, pli, premier, joueur_actif,
+                         coups_candidats, camp_att):
+        """Taux de Capot de l'equipe camp_att pour chaque coup candidat (milieu de pli).
+
+        Les plis deja termines doivent tous avoir ete gagnes par camp_att."""
+        worlds = list(mondes_mains)
+        candidates = [
+            int(card) if isinstance(card, int) else carte_vers_index(*card)
+            for card in coups_candidats
+        ]
+        if not candidates:
+            return []
+        if not worlds:
+            raise ValueError("Il faut au moins un monde pour calculer un taux")
+        flat_hands = []
+        for world in worlds:
+            if len(world) != 4:
+                raise ValueError("Chaque monde doit contenir exactement 4 mains")
+            flat_hands.extend(main_vers_bitboard(hand) for hand in world)
+        world_array = (ctypes.c_uint32 * len(flat_hands))(*flat_hands)
+        trick_players = _int_array([player for player, _ in pli])
+        trick_cards = _int_array([
+            int(card) if isinstance(card, int) else carte_vers_index(*card)
+            for _, card in pli
+        ])
+        candidate_array = _int_array(candidates, len(candidates))
+        rates = (ctypes.c_double * len(candidates))()
+        _, monter, couper = self._rules_args()
+        self._lib.cpp_taux_capot_coups(
+            len(worlds), world_array, trick_players, trick_cards, len(pli),
+            int(premier), int(joueur_actif), candidate_array, len(candidates),
+            self.atout, int(camp_att), monter, couper, rates,
+        )
+        return list(rates)
+
     def evaluer_coups_mondes(
         self, mondes_mains, pli, premier, joueur_actif, coups_candidats,
         val_contrat, camp_att, pts_cumules_att, plis_cumules_att,
@@ -263,6 +313,52 @@ class SolveurExactCPP:
         dix, monter, couper = self._rules_args()
         belote_value = self.regles.get("points_belote", 20) if points_belote is None else points_belote
         self._lib.cpp_evaluer_coups_mondes(
+            len(worlds), world_array, trick_players, trick_cards, len(pli),
+            int(premier), int(joueur_actif), candidate_array, len(candidates),
+            self.atout, int(val_contrat), int(camp_att), int(pts_cumules_att),
+            int(plis_cumules_att), belote_array, int(bool(est_capot)),
+            int(belote_value), dix, monter, couper, scores,
+        )
+        return list(scores)
+
+    def evaluer_coups_imparfait(
+        self, mondes_mains, pli, premier, joueur_actif, coups_candidats,
+        val_contrat, camp_att, pts_cumules_att, plis_cumules_att,
+        belote_att_par_monde, est_capot=False, points_belote=None,
+    ):
+        """Comme evaluer_coups_mondes, avec correction Strategy Fusion (1-pli)
+        et partenaire non telepathe en defausse libre (voir solveur_rapide.cpp)."""
+        worlds = list(mondes_mains)
+        candidates = [
+            int(card) if isinstance(card, int) else carte_vers_index(*card)
+            for card in coups_candidats
+        ]
+        if len(belote_att_par_monde) != len(worlds):
+            raise ValueError("Il faut une valeur belote_att par monde")
+        if not candidates:
+            return []
+        if not worlds:
+            raise ValueError("Il faut au moins un monde pour calculer une moyenne")
+
+        flat_hands = []
+        for world in worlds:
+            if len(world) != 4:
+                raise ValueError("Chaque monde doit contenir exactement 4 mains")
+            flat_hands.extend(main_vers_bitboard(hand) for hand in world)
+        world_array = (ctypes.c_uint32 * len(flat_hands))(*flat_hands)
+        trick_players = _int_array([player for player, _ in pli])
+        trick_cards = _int_array([
+            int(card) if isinstance(card, int) else carte_vers_index(*card)
+            for _, card in pli
+        ])
+        candidate_array = _int_array(candidates, len(candidates))
+        belote_array = _int_array(
+            [int(bool(value)) for value in belote_att_par_monde], len(worlds)
+        )
+        scores = (ctypes.c_double * len(candidates))()
+        dix, monter, couper = self._rules_args()
+        belote_value = self.regles.get("points_belote", 20) if points_belote is None else points_belote
+        self._lib.cpp_evaluer_coups_imparfait(
             len(worlds), world_array, trick_players, trick_cards, len(pli),
             int(premier), int(joueur_actif), candidate_array, len(candidates),
             self.atout, int(val_contrat), int(camp_att), int(pts_cumules_att),

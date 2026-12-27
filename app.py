@@ -13,7 +13,7 @@ from jouer import trier_main
 import paquet
 from bot_mc_ia import BotMCIA
 from bot_mc_ia_v6 import FICHIER_V6_RESEAU as _FICHIER_V6_RESEAU
-from bot_champion_v10 import BotChampionV10
+from bot_champion_v11 import BotChampionV11
 from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain
@@ -25,8 +25,8 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "coinche-cle-secrete-production-2026")
 
 
-class BotGrandMaitre(BotChampionV10):
-    nom = "Grand Maître (V10)"
+class BotGrandMaitre(BotChampionV11):
+    nom = "Grand Maître (V11)"
 
 
 
@@ -191,11 +191,16 @@ def finaliser_distribution_apres_coupe(partie):
     partie["message"] = f"Nouvelle donne. Donneur : {nom_joueur(partie['donneur'])}. {qui_commence}"
 
 
-def executer_un_coup_bot_enchere(partie, bots):
-    regles = REGLES_STANDARD
+def executer_un_coup_bot_enchere(partie, bots, bareme="contrat"):
+    # mode_score = barème de la session : le Match Play (V11) en déduit l'objectif 1000/1500
+    regles = dict(REGLES_STANDARD, mode_score=bareme)
     j = partie["tour"]
     bot = bots[j]
     bot.encheres = partie["encheres"]
+    # Match Play : les bots voient le score du match (NS, EO) avant chaque enchère
+    for b in bots:
+        if b is not None:
+            b.scores_match = tuple(partie["scores"])
 
     # SI ON RÉPOND À UNE COINCHE : Seules Surcoinche ou Passe sont légales !
     if partie.get("reponse_coinche"):
@@ -703,7 +708,7 @@ def get_etat():
 def step_bot():
     partie, bots, data = obtenir_session()
     if partie["etat"] == "annonces" and partie["tour"] != 0:
-        executer_un_coup_bot_enchere(partie, bots)
+        executer_un_coup_bot_enchere(partie, bots, data.get("bareme", "contrat"))
     elif partie["etat"] == "jeu" and partie["tour"] != 0 and len(partie["pli_en_cours"]) < 4:
         executer_un_coup_bot_carte(partie, bots)
     elif partie["etat"] == "pli_termine":
@@ -814,7 +819,7 @@ def route_export_donne():
     ]
     noms_niveaux = {
         "normal": "IA Rapide (Réseau V2)",
-        "expert": "Grand Maître (V10)",
+        "expert": "Grand Maître (V11)",
         "coop": "Bot-Coop"
     }
     lignes.append(f"\nNiveau des bots : {noms_niveaux.get(data.get('niveau', 'coop'))}")
@@ -930,7 +935,7 @@ def route_rapport():
 
 @app.route("/health")
 def health():
-    return {"status": "ok", "champion": "V10"}, 200
+    return {"status": "ok", "champion": "V11"}, 200
 
 
 port = int(os.environ.get("PORT", 5001))

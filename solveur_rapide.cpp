@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <vector>
 
@@ -505,6 +507,152 @@ int run_capot_solver(const uint32_t input_hands[4], int leader,
     return result;
 }
 
+// --- Evaluation a information imparfaite (V11, Pilier C) -------------------
+// Corrige deux biais du PIMC a cartes ouvertes en completant le pli courant :
+//  1. Strategy fusion (1-pli alpha-mu) : si le joueur actif J rentre a la main
+//     au pli suivant, les mondes ou J observe les memes cartes sur ce pli sont
+//     regroupes et J doit y choisir UNE seule entame commune.
+//  2. Partenaire telepathe : en defausse libre, le partenaire de J est evalue
+//     a 0.5 * max + 0.5 * moyenne au lieu du max (il ne voit pas la main de J).
+// Les plis suivants restent du minimax exact (alpha-beta + TT inchanges).
+
+struct PliBranch {
+    int world = 0;
+    double weight = 1.0;
+    uint32_t obs_key = 0;
+    int value = 0;  // vue de J, gain du pli inclus
+    bool open = false;  // J entame au pli suivant et la donne continue
+    int gain = 0;  // vue de J, gain du pli (open uniquement)
+    int vector_index = -1;  // index dans le tableau de vecteurs (passe 2)
+    std::array<uint32_t, 4> hands = {0, 0, 0, 0};  // apres le pli (open)
+    Contract contract;  // apres le pli (open)
+};
+
+struct PliEval {
+    double value = 0.0;  // vue de J
+    std::vector<PliBranch> branches;
+};
+
+constexpr double kInfinity = 1e9;
+
+struct ImperfectSearch {
+    Search search;
+    int active = 0;
+    int sign = 1;  // +1 si J est dans l'equipe 0/2, -1 sinon
+    int world = 0;
+
+    // Fenetre [alpha, beta] en vue de J. Hors fenetre, la valeur renvoyee n'est
+    // qu'une borne (fail-soft) : seule la valeur de la ligne principale est exacte.
+    PliEval complete(std::array<uint32_t, 4>& hands, Trick& trick, int leader,
+                     double alpha, double beta) {
+        PliEval out;
+        const Rules& rules = search.rules;
+        if (trick.length == 4) {
+            PliBranch branch;
+            branch.world = world;
+            for (int i = 0; i < 4; ++i) {
+                branch.obs_key |= static_cast<uint32_t>(trick.cards[i]) << (5 * i);
+            }
+            // Fenetre elargie a l'entier : toute valeur dedans reste exacte.
+            const int low = static_cast<int>(std::max(-100000.0, std::floor(alpha)));
+            const int high = static_cast<int>(std::min(100000.0, std::ceil(beta)));
+            branch.value = sign > 0
+                ? search.minimax(hands, trick, leader, low, high)
+                : -search.minimax(hands, trick, leader, -high, -low);
+            const int winner = trick_winner(trick, rules.trump);
+            if (winner == active && count_cards(hands) > 0) {
+                int points = 0;
+                for (int i = 0; i < 4; ++i) points += card_points(trick.cards[i], rules.trump);
+                const int gain_02 = (winner & 1) == 0 ? points : -points;
+                branch.open = true;
+                branch.gain = sign * gain_02;
+                branch.hands = hands;
+                branch.contract = search.contract;
+                branch.contract.points_so_far +=
+                    (winner & 1) == search.contract.attacking_team ? points : 0;
+                if ((winner & 1) == search.contract.attacking_team) {
+                    ++branch.contract.tricks_so_far;
+                }
+            }
+            out.value = branch.value;
+            out.branches.push_back(branch);
+            return out;
+        }
+
+        const int player = (leader + trick.length) & 3;
+        uint32_t moves = legal_moves(hands, trick, player, rules);
+        moves = prune_equivalent_moves(moves, hands, trick, player, rules.trump);
+        if (moves == 0) return out;
+
+        // Defausse libre du partenaire : ses coups hors atout et hors couleur
+        // demandee (>= 2 non equivalents). Il n'est alors pas oblige de couper
+        // (partenaire maitre du pli) ou ne peut pas fournir ; on ignore la coupe.
+        const int lead_suit = suit_of(trick.cards[0]);
+        const uint32_t discards = moves & ~(uint32_t{0xff} << (rules.trump * 8)) &
+                                  ~(uint32_t{0xff} << (lead_suit * 8));
+        const bool free_discard = player == ((active + 2) & 3) &&
+                                  __builtin_popcount(discards) >= 2;
+        if (free_discard) moves = discards;
+
+        int ordered[kCards];
+        int move_count = 0;
+        append_ordered_suit(moves, rules.trump, 1, ordered, move_count);
+        if (lead_suit != rules.trump) {
+            append_ordered_suit(moves, lead_suit, 0, ordered, move_count);
+        }
+        for (int suit = 0; suit < 4; ++suit) {
+            if (suit != rules.trump && suit != lead_suit) {
+                append_ordered_suit(moves, suit, 0, ordered, move_count);
+            }
+        }
+
+        const bool same_team = ((player ^ active) & 1) == 0;
+        double low = free_discard ? -kInfinity : alpha;
+        double high = free_discard ? kInfinity : beta;
+        std::vector<PliEval> kids;
+        std::size_t best = 0;
+        for (int i = 0; i < move_count; ++i) {
+            const int card = ordered[i];
+            hands[player] &= ~card_bit(card);
+            trick.players[trick.length] = player;
+            trick.cards[trick.length] = card;
+            ++trick.length;
+            kids.push_back(complete(hands, trick, leader, low, high));
+            --trick.length;
+            hands[player] |= card_bit(card);
+
+            const std::size_t last = kids.size() - 1;
+            if (last > 0 && (same_team ? kids[last].value > kids[best].value
+                                       : kids[last].value < kids[best].value)) {
+                best = last;
+            }
+            if (free_discard) continue;
+            if (same_team) low = std::max(low, kids[best].value);
+            else high = std::min(high, kids[best].value);
+            if (high <= low) break;
+        }
+
+        if (!free_discard) return std::move(kids[best]);
+
+        double mean = 0.0;
+        for (const PliEval& kid : kids) mean += kid.value;
+        mean /= static_cast<double>(kids.size());
+        out.value = 0.5 * kids[best].value + 0.5 * mean;
+        for (PliBranch branch : kids[best].branches) {
+            branch.weight *= 0.5;
+            out.branches.push_back(branch);
+        }
+        const double uniform = 0.5 / static_cast<double>(kids.size());
+        for (const PliEval& kid : kids) {
+            for (PliBranch branch : kid.branches) {
+                branch.weight *= uniform;
+                out.branches.push_back(branch);
+            }
+        }
+        return out;
+    }
+};
+
 }  // namespace
 
 extern "C" int cpp_minimax(const uint32_t mains[4], const int pli_joueurs[4],
@@ -553,6 +701,45 @@ extern "C" double cpp_taux_capot_mondes(
     return static_cast<double>(successes) / nb_mondes;
 }
 
+// Taux de Capot (reussi par l'equipe attaquante) pour chaque coup candidat du joueur
+// actif, en milieu de pli : le pli en cours (pli_len cartes) est complete par le
+// candidat, puis le Capot exact est resolu sur chaque monde. Suppose que les plis
+// deja termines ont tous ete gagnes par l'equipe attaquante (a verifier cote appelant).
+extern "C" void cpp_taux_capot_coups(
+    int nb_mondes, const uint32_t* mondes_mains, const int pli_joueurs[4],
+    const int pli_cartes[4], int pli_len, int premier, int joueur_actif,
+    const int* coups_candidats, int nb_coups, int atout, int camp_att,
+    int monter_partenaire, int couper_partenaire, double* out_taux) {
+    const Rules rules{atout, 10, monter_partenaire != 0, couper_partenaire != 0};
+    for (int move = 0; move < nb_coups; ++move) out_taux[move] = 0.0;
+    if (nb_mondes <= 0 || pli_len < 0 || pli_len > 3) return;
+    for (int move = 0; move < nb_coups; ++move) {
+        const int candidate = coups_candidats[move];
+        if (candidate < 0 || candidate >= kCards) continue;
+        int successes = 0;
+        for (int world = 0; world < nb_mondes; ++world) {
+            std::array<uint32_t, 4> hands = {
+                mondes_mains[world * 4], mondes_mains[world * 4 + 1],
+                mondes_mains[world * 4 + 2], mondes_mains[world * 4 + 3]
+            };
+            if (!(hands[joueur_actif] & card_bit(candidate))) continue;
+            hands[joueur_actif] &= ~card_bit(candidate);
+            Trick trick;
+            for (int i = 0; i < pli_len; ++i) {
+                trick.players[i] = pli_joueurs[i];
+                trick.cards[i] = pli_cartes[i];
+            }
+            trick.players[pli_len] = joueur_actif;
+            trick.cards[pli_len] = candidate;
+            trick.length = pli_len + 1;
+            begin_generation();
+            CapotSearch search{rules, camp_att, 0};
+            successes += search.solve(hands, trick, premier);
+        }
+        out_taux[move] = static_cast<double>(successes) / nb_mondes;
+    }
+}
+
 extern "C" void cpp_evaluer_coups_mondes(
     int nb_mondes, const uint32_t* mondes_mains, const int pli_joueurs[4],
     const int pli_cartes[4], int pli_len, int premier, int joueur_actif,
@@ -594,6 +781,128 @@ extern "C" void cpp_evaluer_coups_mondes(
         }
     }
     for (int move = 0; move < nb_coups; ++move) {
+        out_scores_moyens[move] = nb_mondes > 0 ? totals[move] / nb_mondes : 0.0;
+    }
+}
+
+// Meme signature que cpp_evaluer_coups_mondes ; voir ImperfectSearch.
+extern "C" void cpp_evaluer_coups_imparfait(
+    int nb_mondes, const uint32_t* mondes_mains, const int pli_joueurs[4],
+    const int pli_cartes[4], int pli_len, int premier, int joueur_actif,
+    const int* coups_candidats, int nb_coups, int atout, int val_contrat,
+    int camp_att, int pts_cumules_att, int plis_cumules_att,
+    const int* belote_att_par_monde, int est_capot, int points_belote,
+    int dix_de_der, int monter_partenaire, int couper_partenaire,
+    double* out_scores_moyens) {
+    const int move_total = nb_coups > 0 ? nb_coups : 0;
+    std::vector<double> totals(move_total, 0.0);
+    std::vector<std::vector<PliBranch>> pending(move_total);
+    const Rules rules{atout, dix_de_der, monter_partenaire != 0, couper_partenaire != 0};
+    const int sign = (joueur_actif & 1) ? -1 : 1;
+
+    // Une seule generation : la cle de la TT contient mains, meneur et contrat,
+    // donc les entrees restent valides d'un monde a l'autre (et en passe 2).
+    begin_generation();
+
+    // Passe 1 : completion du pli dans chaque monde.
+    for (int world = 0; world < nb_mondes; ++world) {
+        const Contract contract{val_contrat, camp_att, pts_cumules_att,
+                                plis_cumules_att,
+                                belote_att_par_monde[world] != 0,
+                                est_capot != 0, points_belote};
+        ImperfectSearch imperfect{Search{rules, contract, true, 0}, joueur_actif, sign, world};
+        for (int move = 0; move < move_total; ++move) {
+            std::array<uint32_t, 4> hands;
+            std::memcpy(hands.data(), mondes_mains + world * 4, sizeof(uint32_t) * 4);
+            Trick trick;
+            trick.length = pli_len + 1;
+            for (int i = 0; i < pli_len; ++i) {
+                trick.players[i] = pli_joueurs[i];
+                trick.cards[i] = pli_cartes[i];
+            }
+            const int candidate = coups_candidats[move];
+            if (candidate < 0 || candidate >= kCards ||
+                !(hands[joueur_actif] & card_bit(candidate))) {
+                continue;
+            }
+            hands[joueur_actif] &= ~card_bit(candidate);
+            trick.players[pli_len] = joueur_actif;
+            trick.cards[pli_len] = candidate;
+            const PliEval result = imperfect.complete(hands, trick, premier,
+                                                      -kInfinity, kInfinity);
+            for (const PliBranch& branch : result.branches) {
+                if (branch.open) pending[move].push_back(branch);
+                else totals[move] += branch.weight * branch.value;
+            }
+        }
+    }
+
+    // Groupes d'observation de la passe 2 (J rentre a la main). Un groupe d'un
+    // seul monde vaut sa valeur exacte ; seuls les groupes multi-mondes ont
+    // besoin du vecteur des scores par entame.
+    using Group = std::vector<PliBranch*>;
+    std::vector<std::vector<Group>> groups_by_move(move_total);
+    std::vector<PliBranch*> jobs;
+    for (int move = 0; move < move_total; ++move) {
+        std::map<uint32_t, Group> groups;
+        for (PliBranch& branch : pending[move]) groups[branch.obs_key].push_back(&branch);
+        for (auto& entry : groups) {
+            Group& members = entry.second;
+            bool several_worlds = false;
+            for (const PliBranch* branch : members) {
+                several_worlds |= branch->world != members[0]->world;
+            }
+            if (!several_worlds) {
+                for (const PliBranch* branch : members) {
+                    totals[move] += branch->weight * branch->value;
+                }
+                continue;
+            }
+            for (PliBranch* branch : members) jobs.push_back(branch);
+            groups_by_move[move].push_back(std::move(members));
+        }
+    }
+
+    // Vecteurs par entame, monde par monde pour rester dans la TT chaude.
+    std::stable_sort(jobs.begin(), jobs.end(), [](const PliBranch* a, const PliBranch* b) {
+        return a->world < b->world;
+    });
+    std::vector<std::array<int, kCards>> vectors(jobs.size());
+    for (std::size_t job = 0; job < jobs.size(); ++job) {
+        PliBranch* branch = jobs[job];
+        branch->vector_index = static_cast<int>(job);
+        Search search{rules, branch->contract, true, 0};
+        for (uint32_t remaining = branch->hands[joueur_actif]; remaining;
+             remaining &= remaining - 1) {
+            const int lead = __builtin_ctz(remaining);
+            std::array<uint32_t, 4> hands = branch->hands;
+            hands[joueur_actif] &= ~card_bit(lead);
+            Trick trick;
+            trick.length = 1;
+            trick.players[0] = joueur_actif;
+            trick.cards[0] = lead;
+            vectors[job][lead] = branch->gain + sign * search.minimax(
+                hands, trick, joueur_actif, -100000, 100000);
+        }
+    }
+
+    for (int move = 0; move < move_total; ++move) {
+        for (const Group& members : groups_by_move[move]) {
+            double best = -1e18;
+            for (uint32_t remaining = members[0]->hands[joueur_actif]; remaining;
+                 remaining &= remaining - 1) {
+                const int lead = __builtin_ctz(remaining);
+                double joint = 0.0;
+                for (const PliBranch* branch : members) {
+                    joint += branch->weight * vectors[branch->vector_index][lead];
+                }
+                best = std::max(best, joint);
+            }
+            totals[move] += best;
+        }
+    }
+
+    for (int move = 0; move < move_total; ++move) {
         out_scores_moyens[move] = nb_mondes > 0 ? totals[move] / nb_mondes : 0.0;
     }
 }

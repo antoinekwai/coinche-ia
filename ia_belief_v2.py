@@ -309,6 +309,46 @@ def _distance_encheres(vraies, rejouees):
     return dist
 
 
+def _filtrer_pool_encheres(pool, encheres, played_history, regles, nb_mondes, tolerance):
+    """Filtre un pool de mondes par rejeu des enchères (exacts, sinon Importance Sampling gradué)."""
+    donneur = (encheres[0][0] - 1) % 4
+    uniques = {}
+    for world in pool:
+        signature = _signature_monde(world)
+        if signature in uniques:
+            continue
+        start_hands = [list(hand) for hand in world]
+        for player, card in played_history:
+            start_hands[player].append(card)
+        replayed = rejouer_encheres(start_hands, donneur, regles)
+        difference = _distance_encheres(encheres, replayed)
+        uniques[signature] = (signature, world, difference)
+
+    candidates = list(uniques.values())
+    if not candidates:
+        raise RuntimeError("Belief v2 n'a généré aucun monde candidat.")
+
+    # 1. Si au moins 10 mondes sont 100 % exacts (d == 0) : 0 % poubelle, 0 doublon !
+    exact = [c for c in candidates if c[2] == 0.0]
+    if len(exact) >= 10:
+        if len(exact) > nb_mondes:
+            exact = random.sample(exact, nb_mondes)
+        return [world for _, world, _ in exact]
+
+    # 2. Sinon (enchère rare, humain hors-système, combat V9) :
+    #    Importance Sampling sur les mondes proches de min_dist uniquement.
+    min_dist = min(c[2] for c in candidates)
+    proches = [c for c in candidates if c[2] <= min_dist + 2.0]
+    poids = [tolerance ** (c[2] - min_dist) for c in proches]
+    if not any(poids):
+        best = [c for c in proches if c[2] == min_dist]
+        selected = random.choices(best, k=nb_mondes)
+    else:
+        selected = random.choices(proches, weights=poids, k=nb_mondes)
+
+    return [world for _, world, _ in selected]
+
+
 def imaginer_hybride_v5(
     main,
     joueur,
@@ -356,42 +396,9 @@ def imaginer_hybride_v5(
         probabilities,
         nb_mondes=nb_mondes * facteur_pool,
     )
-    donneur = (encheres[0][0] - 1) % 4
-    uniques = {}
-    for world in pool:
-        signature = _signature_monde(world)
-        if signature in uniques:
-            continue
-        start_hands = [list(hand) for hand in world]
-        for player, card in played_history:
-            start_hands[player].append(card)
-        replayed = rejouer_encheres(start_hands, donneur, regles)
-        difference = _distance_encheres(encheres, replayed)
-        uniques[signature] = (signature, world, difference)
-
-    candidates = list(uniques.values())
-    if not candidates:
-        raise RuntimeError("Belief v2 n'a généré aucun monde candidat.")
-
-    # 1. Si au moins 10 mondes sont 100 % exacts (d == 0) : 0 % poubelle, 0 doublon !
-    exact = [c for c in candidates if c[2] == 0.0]
-    if len(exact) >= 10:
-        if len(exact) > nb_mondes:
-            exact = random.sample(exact, nb_mondes)
-        return [world for _, world, _ in exact]
-
-    # 2. Sinon (enchère rare, humain hors-système, combat V9) :
-    #    Importance Sampling sur les mondes proches de min_dist uniquement.
-    min_dist = min(c[2] for c in candidates)
-    proches = [c for c in candidates if c[2] <= min_dist + 2.0]
-    poids = [tolerance ** (c[2] - min_dist) for c in proches]
-    if not any(poids):
-        best = [c for c in proches if c[2] == min_dist]
-        selected = random.choices(best, k=nb_mondes)
-    else:
-        selected = random.choices(proches, weights=poids, k=nb_mondes)
-
-    return [world for _, world, _ in selected]
+    return _filtrer_pool_encheres(
+        pool, encheres, played_history, regles, nb_mondes, tolerance
+    )
 
 
 def _rotate_suit(suit, amount):
