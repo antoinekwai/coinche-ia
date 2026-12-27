@@ -20,7 +20,7 @@ def section_carte_suite(doc):
     titre(doc, "5.2. Les plis suivants : où se perdent réellement les contrats ?", 2)
     paragraphe(
         doc,
-        "En comparant le jeu de un jeu à cartes fermées de haut niveau face au jeu parfait à cartes ouvertes, "
+        "En comparant le jeu de haut niveau à cartes fermées face au jeu parfait à cartes ouvertes, "
         "nous avons mesuré à quel pli précis survient la première erreur fatale qui rend un contrat "
         "définitivement infaisable :"
     )
@@ -44,6 +44,13 @@ def section_carte_suite(doc):
         "**Enseignement capital pour la table** : **62 % du sort d'une donne se joue aux "
         "Plis 1 et 2**. Contrairement à une idée reçue, les fautes décisives ne se produisent "
         "pas en fin de manche, mais dès l'entame et le premier retour de main."
+    )
+    paragraphe(
+        doc,
+        "**Prudence de lecture :** cette comparaison est mesurée contre un jeu parfait à **cartes "
+        "ouvertes** (l'Oracle, qui voit les 4 mains). Une fraction de ces décrochages correspond donc "
+        "à des coups impossibles à deviner sans voir les 4 mains : le chiffre mesure l'écart avec "
+        "la perfection, pas une faute évitable par un joueur attentif."
     )
 
     titre(doc, "Le mythe de la purge aveugle au Pli 2", 2)

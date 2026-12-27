@@ -1,6 +1,6 @@
 """
 rapport_ia.py
-Partie II — Dans les coulisses de l'IA (Version 3.3 — BotChampionV10).
+Partie II — Dans les coulisses de l'IA (Version 3.4 — BotChampionV12).
 Conçue pour être 100 % autoporteuse et auditable par un tiers :
   - Chapitre 8  : Architecture complète du champion (enchères, Plis 1–2, Plis 3–8)
   - Chapitre 9  : Méthodologie de validation, genèse historique et certifications
@@ -36,8 +36,8 @@ def banniere_partie(doc, numero_partie, sous_titre):
     doc.add_paragraph()
 
 
-def section_architecture_v10(doc):
-    titre(doc, "8. Architecture complète de notre champion (BotChampionV10)")
+def section_architecture_v12(doc):
+    titre(doc, "8. Architecture complète de notre champion (BotChampionV12)")
     paragraphe(
         doc,
         "La belote coinchée combine trois difficultés majeures pour une intelligence artificielle : "
@@ -45,9 +45,10 @@ def section_architecture_v10(doc):
         "(nécessitant des annonces compréhensibles par un partenaire humain) et une **phase "
         "d'enchères asymétrique** (où la chute coûte bien plus cher qu'une occasion manquée). "
         "Pour répondre à ces contraintes sans créer un « langage codé » illisible, notre champion "
-        "officiel (**BotChampionV10**) associe des réseaux de neurones spécialisés, un modèle de "
-        "croyance bayésienne et un solveur exact en C++17. L'ensemble tourne en production dans "
-        "**229 MiB de RAM** pour une latence moyenne inférieure à **90 ms par coup**."
+        "officiel (**BotChampionV12**) associe des réseaux de neurones spécialisés, un ensemble de "
+        "réseaux d'évaluation des enchères, un modèle de croyance bayésienne et un solveur exact en "
+        "C++17. L'ensemble tourne en production dans **231 Mo de RAM** pour une latence moyenne de "
+        "**75 ms par coup**."
     )
 
     titre(doc, "Fiche technique des composants", 2)
@@ -64,15 +65,21 @@ def section_architecture_v10(doc):
              "Ouvertures calmes (Passe à 110) et 1res réponses en silence adverse",
              "Règles humaines lisibles + réponse codifiée au sondage Capot (+10)",
              "< 0,1 ms"],
-            ["IA Enchères Pro v2",
+            ["Ensemble Enchères V12\n(5 réseaux, LCB)",
              "Combats, interventions, ≥ 120, 2e/3e tours, coinches et surcoinches",
-             "MLP Double-Tête (Sec / FFB), 118 entrées canonisées → 256 → 128 → 2 ; "
-             "150k + 120k décisions (League 70 % Self-Play / 30 % grille)",
-             "0,3 ms"],
-            ["Solveur Capot C++",
+             "5 réseaux MLP Double-Tête (Sec / FFB) entraînés par bootstrap, perte de Huber sur "
+             "150 000 + 120 000 décisions ; arbitrage par borne inférieure de confiance (1,3 Mo)",
+             "~1 ms"],
+            ["Détecteur de Capot C++\n(unifié sur Belief v4)",
              "Détection chirurgicale des Capots sur les ~1–2 % de mains éligibles",
-             "C++17 Bitboard OR/AND à 32 cartes (coupure dès 1 pli perdu) sur 30 mondes Belief v3",
-             "1,4 ms/monde"],
+             "C++17 Bitboard OR/AND à 32 cartes (coupure dès 1 pli perdu) sur les mondes du "
+             "modèle Belief v4",
+             "~1,4 ms/monde"],
+            ["Garde-Fou Capot\n(Plis 1–2)",
+             "Entame en attaque sur cartes fermées : interdit les sorties perdantes tant qu'aucun "
+             "pli n'est perdu",
+             "Règle déterministe sur les cartes fermées, sans simulation",
+             "0 ms"],
             ["Pli1Pro + Garde-Fou v2",
              "Jeu de la carte au Pli 1 (entame et positions 2–4)",
              "MLP résiduel sur V2, 250 entrées canonisées → 256 → 128 → 1 ; "
@@ -83,11 +90,17 @@ def section_architecture_v10(doc):
              "MLP résiduel sur V2, 412 entrées canonisées (inclut qui a joué quoi au Pli 1) ; "
              "250 000 donnes fermées en Marque Nette pure",
              "~1 ms"],
-            ["Belief v3 + Hall\n+ Solveur Exact C++17",
-             "Jeu de la carte aux Plis 3 à 8 (lecture des mains + fin de coup parfaite)",
-             "MLP bayésien 606 entrées (100k donnes League) + tirage sans rejet (Hall) "
-             "+ Alpha-Bêta Bitboard Zobrist sur 40 mondes",
-             "~35–100 ms"],
+            ["Belief v4 autorégressif",
+             "Lecture des mains cachées aux Plis 3 à 8 (probabilité de détention de chaque carte)",
+             "Encodeur 606 → 192 + GRU 2 couches (2,9 Mo) ; 100 000 donnes alignées sur la marge "
+             "de dérogation (20 pts), sur-échantillonnées sur les contrats ≥ 120 et coinchés",
+             "~25 ms (60 mondes)"],
+            ["Solveur Exact C++17\n(AlphaMu + Hall)",
+             "Jeu de la carte aux Plis 3 à 8 : recherche à un pli en information imparfaite (Plis 3 à 6), "
+             "puis fin de coup parfaite sur les mondes (Plis 7 et 8)",
+             "Tirage de mondes par la Condition de Hall (100 % légaux, sans rejet) + Alpha-Bêta "
+             "Bitboard Zobrist",
+             "~50 ms (Pli 3, 60 mondes)"],
         ],
         largeurs=[3.4, 4.3, 6.9, 2.0],
         taille=8.5,
@@ -97,7 +110,7 @@ def section_architecture_v10(doc):
     paragraphe(
         doc,
         "Un réseau entraîné librement de zéro inventerait des conventions opaques impossibles à "
-        "jouer avec un partenaire humain. BotChampionV10 sépare donc strictement **la communication "
+        "jouer avec un partenaire humain. BotChampionV12 sépare donc strictement **la communication "
         "de base** et **la décision compétitive** :"
     )
     puces(doc, [
@@ -107,29 +120,39 @@ def section_architecture_v10(doc):
         "de +10 au 2e tour en silence adverse (sondage Capot), le partenaire répond +10 uniquement "
         "avec une carte maîtresse supplémentaire non encore promise (As d'atout, As-10 extérieur "
         "ou ≥ 3 atouts avec V/9/A).",
-        "**2. Réseau IA Enchères Pro v2 (situations chaudes)** : dès qu'un adversaire nomme une "
+        "**2. Ensemble d'enchères V12 (situations chaudes)** : dès qu'un adversaire nomme une "
         "couleur (intervention, combat, coinche), sur une ouverture ≥ 120, au 2e/3e tour de "
-        "l'ouvreur ou sur une surcoinche, le réseau évalue chaque action légale (en bannissant "
-        "la couleur adverse) en **0,3 ms**. Il dispose de **deux têtes de sortie** sélectionnées "
-        "automatiquement selon le barème actif (Standard ou Officiel FFB), et applique une **marge "
-        "de dérogation de +5 points** : il ne s'écarte de la grille recommandée que si le gain "
-        "estimé dépasse +5 pts nets. Entraîné par **League Training** (70 % de tables contre sa "
-        "propre version précédente pour tendre vers l'équilibre de Nash, 30 % contre la grille "
-        "classique), il évite les coinches naïves tout en restant dominant face aux joueurs classiques.",
-        "**3. Détecteur de Capot exact en C++17** : sur les ~1–2 % de mains à fort potentiel de "
-        "Capot (ouverture ≥ 120 avec V-9, réponse forte ≥ 130 avec ≥ 2 As, ou 2e/3e tour à ≥ 110), "
-        "le bot génère 30 donnes compatibles avec le préfixe exact des enchères et interroge un "
-        "solveur C++ dédié qui coupe instantanément toute branche dès que la défense prend 1 pli "
-        "(**1,43 ms par monde à 32 cartes**). Pour compenser l'optimisme d'une résolution à cartes "
-        "ouvertes, le Capot n'est annoncé qu'au-dessus d'un seuil strict (**≥ 85 %** en Standard, "
-        "**≥ 90 %** en FFB).",
+        "l'ouvreur ou sur une surcoinche, le bot évalue chaque action légale (en bannissant "
+        "la couleur adverse) à l'aide de **cinq réseaux indépendants** entraînés par bootstrap "
+        "(perte de Huber sur l'avantage centré, 150 000 + 120 000 décisions, données V10 sur-pondérées). "
+        "Chaque action reçoit une moyenne μ et une incertitude σ entre les cinq membres, et le bot "
+        "retient l'action qui maximise la **borne inférieure de confiance** μ − 1,0 σ : il ne joue "
+        "une enchère audacieuse que si elle reste payante même lorsque les membres de l'ensemble "
+        "se contredisent. Il dispose de **deux têtes de sortie** sélectionnées automatiquement selon "
+        "le barème actif (Standard ou Officiel FFB), et applique une **marge de dérogation de "
+        "+20 points** (portée à **+140 points** pour une surcoinche en FFB) : il ne s'écarte de la "
+        "grille recommandée que si le gain estimé dépasse cette marge. Il évite ainsi les coinches "
+        "naïves tout en restant dominant face aux joueurs classiques.",
+        "**3. Détecteur de Capot exact en C++17, unifié sur Belief v4** : sur les ~1–2 % de mains à "
+        "fort potentiel de Capot (ouverture ≥ 120 avec V-9, réponse forte ≥ 130 avec ≥ 2 As, ou "
+        "2e/3e tour à ≥ 110), le bot génère des mondes compatibles avec le préfixe exact des "
+        "enchères, tirés par le modèle Belief v4, et interroge un solveur C++ dédié qui coupe "
+        "instantanément toute branche dès que la défense prend 1 pli (**1,43 ms par monde à "
+        "32 cartes**). Pour compenser l'optimisme d'une résolution à cartes ouvertes, le Capot "
+        "n'est annoncé qu'au-dessus d'un taux de réussite calibré : **≥ 93 %** en Standard, "
+        "**≥ 96 %** en FFB.",
+        "**4. Match Play Bellman intégré** : au-delà de la donne isolée, le bot connaît le score "
+        "global et applique la table de Bellman du chapitre 7. Il respecte le **Passager Clandestin** "
+        "en FFB (passer d'entrée quand l'avance suffit à conclure), le **Plafond de Victoire** exact "
+        "en fin de match serré, et le **All-In Kamikaze** lorsque le contrat adverse devient létal "
+        "pour le match.",
     ])
 
     titre(doc, "Phase 2 — Jeu de la carte : pourquoi deux régimes distincts ?", 2)
     paragraphe(
         doc,
         "Au fil d'une manche, la quantité d'information disponible change radicalement. "
-        "BotChampionV10 adapte donc son mode de raisonnement au numéro du pli :"
+        "BotChampionV12 adapte donc son mode de raisonnement au numéro du pli :"
     )
     paragraphe(
         doc,
@@ -145,38 +168,49 @@ def section_architecture_v10(doc):
         "cachées). À l'entame du Pli 1, un garde-fou léger (+8 pts) bloque les rares écarts "
         "aberrants (comme l'entame atout sur contrat coinché) tout en laissant le réseau libre "
         "dans les zones nuancées (par exemple retenir son As en défense avec ≥ 3 atouts). "
+        "Aux Plis 1 et 2, un **Garde-Fou Capot** (0 ms) s'applique à l'entame en attaque sur cartes "
+        "fermées : il interdit les sorties perdantes tant qu'aucun pli n'est perdu. "
         "Ces deux réseaux se greffent sur le **réseau socle généraliste (V2)** en **apprentissage "
         "résiduel** : score = α · score_socle + Δ, où Δ est initialisé à zéro. Le réseau part ainsi "
         "des fondamentaux du socle et ne les corrige que là où la Marque Nette l'exige."
     )
     paragraphe(
         doc,
-        "**Régime 2 — Plis 3 à 8 (Croyance Bayésienne + Solveur Exact C++17)** : dès le Pli 3 "
+        "**Régime 2 — Plis 3 à 8 (Croyance Bayésienne Belief v4 + Recherche AlphaMu + Solveur Exact C++17)** : dès le Pli 3 "
         "(24 cartes restantes), les coupes, défausses et enchères réduisent suffisamment l'espace "
         "des possibles pour passer au calcul exact. Le bot exécute alors deux étapes :"
     )
     puces(doc, [
-        "**Étape A — Imaginer les mains cachées (Détective Hybride v5 / Belief v3)** : le réseau "
-        "bayésien **Belief v3** (606 entrées canonisées incluant **qui a joué quelle carte** et "
-        "**qui a défaussé**) prédit en 0,07 ms la probabilité de détention de chaque carte. Un "
-        "générateur exact basé sur la **Condition de Hall à 3 joueurs** tire ensuite un pool de "
-        "mains **100,0 % légales sans aucun rejet** vis-à-vis des plis passés. Enfin, un filtrage "
-        "par **Importance Sampling et distance d'enchères graduée** élimine les mains incompatibles "
-        "avec les annonces (divisant par 6 les mondes incohérents sur les contrats ≥ 120, de "
-        "36,3 % à **6,1 %**, et portant le placement du Valet d'atout à **91,2 %**).",
-        "**Étape B — Résolution exacte en C++17 Bitboard** : chaque main tient dans un entier "
-        "32 bits. Grâce à des tables de règles en temps constant, à l'élagage des cartes "
-        "équivalentes et à une table de transposition Zobrist partagée entre les coups d'un même "
-        "monde, le solveur résout le Pli 3 en **3,16 ms** (**×654 plus rapide** que Python). "
-        "En attaque, lorsque les adversaires n'ont plus d'atout, un **départage anti-squeeze** "
-        "privilégie une carte hors atout à égalité mathématique stricte afin de donner la main "
-        "au partenaire plutôt que de le forcer à défausser à l'aveugle.",
+        "**Étape A — Imaginer les mains cachées (Belief v4)** : le réseau bayésien **Belief v4** "
+        "(606 entrées canonisées incluant **qui a joué quelle carte** et **qui a défaussé**) lit "
+        "une seule fois ces entrées grâce à son encodeur de contexte, puis un GRU parcourt les "
+        "**32 cartes dans un ordre autorégressif fixe** (8 atouts du Valet au 7, puis les 3 As, "
+        "les 3 Dix, puis les petites cartes) et conditionne chaque tirage sur les cartes déjà "
+        "placées : il prédit ainsi la probabilité de détention de chaque carte. "
+        "Un générateur exact basé sur la **Condition de Hall à 3 joueurs** tire ensuite **60 mondes** "
+        "de mains **100,0 % légales sans aucun rejet** vis-à-vis des plis passés. Ces mondes sont "
+        "utilisés tels quels, **sans re-filtrage** par les annonces : un filtrage supplémentaire "
+        "s'est révélé nuisible (chapitre 10). Le modèle a été entraîné sur des donnes alignées sur la "
+        "marge de dérogation et sur-échantillonnées sur les contrats ≥ 120 et coinchés.",
+        "**Étape B — Recherche exacte en C++17 Bitboard** : chaque main tient dans un entier 32 bits. "
+        "Aux **Plis 3 à 6**, le solveur AlphaMu évalue chaque coup sur un pli d'avance en information "
+        "imparfaite, avec deux mécanismes : (a) les mondes qui partagent le même pli observé sont "
+        "fusionnés pour imposer une **entame commune** au pli suivant lorsque le joueur garde la main, "
+        "ce qui corrige le piège de la Strategy Fusion ; (b) les défausses libres du partenaire sont "
+        "pondérées en **0,5 × max + 0,5 × moyenne**, ce qui supprime le partenaire télépathe : il "
+        "défausse librement et le bot ne joue pas sur des informations que personne ne possède. "
+        "Aux **Plis 7 et 8**, la fin de coup "
+        "est résolue exactement sur chacun des mondes, grâce à des tables de règles en temps constant, "
+        "à l'élagage des cartes équivalentes et à une table de transposition Zobrist. En attaque, "
+        "lorsque les adversaires n'ont plus d'atout, un **départage anti-squeeze** privilégie une carte "
+        "hors atout à égalité mathématique stricte afin de donner la main au partenaire plutôt que de "
+        "le forcer à défausser à l'aveugle.",
     ])
 
     titre(doc, "Comment les réseaux sont entraînés : trois paradigmes complémentaires", 2)
     paragraphe(
         doc,
-        "Les réseaux de BotChampionV10 n'apprennent pas tous de la même manière : la source des "
+        "Les réseaux de BotChampionV12 n'apprennent pas tous de la même manière : la source des "
         "cibles et la fonction de perte sont choisies selon la nature du problème (imiter, comparer "
         "des décisions ou deviner une information cachée)."
     )
@@ -189,13 +223,14 @@ def section_architecture_v10(doc):
              "~4 000 donnes (~300 000 exemples) jouées par un moteur Monte-Carlo de référence",
              "MSE sur cibles dures (+1 / −1)"],
             ["**Q-Learning contrefactuel par Avantage Centré**",
-             "Pli1Pro, Pli2Pro, IA Enchères Pro v1 et v2",
+             "Pli1Pro, Pli2Pro, IA Enchères Pro v1 et v2, Ensemble Enchères V12 (5 réseaux)",
              "120 000 à 250 000 donnes réelles : **toutes les actions légales** sont évaluées une par "
              "une en clonant la donne et en déroulant la fin de partie **à cartes fermées** (y compris "
              "la fin des enchères pour les enchères), puis notées en **Marque Nette pure**",
-             "MSE sur l'avantage centré par décision : (pred − moyenne) contre (cible − moyenne)"],
+             "MSE sur l'avantage centré par décision : (pred − moyenne) contre (cible − moyenne) ; "
+             "perte de Huber pour l'Ensemble V12 (5 membres par bootstrap)"],
             ["**Apprentissage supervisé masqué**",
-             "Belief v1, v2 et v3",
+             "Belief v1, v2, v3 et v4",
              "100 000 à 120 000 parties simulées où le simulateur connaît le vrai détenteur de chaque "
              "carte cachée",
              "Cross-Entropy masquée (logits forcés à −∞ sur les cartes légalement interdites avant Softmax)"],
@@ -253,9 +288,15 @@ def section_methode_et_genese(doc):
              "et premiers correctifs d'enchères par simulation (Veto Coinche, 130+ / Surcoinche)."],
             ["BotChampionV9", "Remplacement des simulations d'enchères par IA Enchères Pro v1 "
              "(Double-Tête Sec/FFB en 0,3 ms) entraîné contre la grille recommandée."],
-            ["**BotChampionV10\n(Champion officiel)**", "Self-Play League 70/30 (IA Enchères Pro v2), "
+            ["BotChampionV10", "Self-Play League 70/30 (IA Enchères Pro v2), "
              "Belief v3 aligné (100k donnes League), Importance Sampling gradué, anti-squeeze "
              "et détecteur Capot exact C++17 (1,43 ms/monde à 32 cartes)."],
+            ["BotChampionV11", "Belief v4 pur (60 mondes, sans re-filtrage), AlphaMu aux Plis 3–6 "
+             "(recherche à un pli en information imparfaite), Garde-Fou Capot aux Plis 1–2 "
+             "et Match Play Bellman."],
+            ["**BotChampionV12\n(Champion officiel)**", "V11 + Ensemble de 5 Q-Networks pour les enchères, "
+             "arbitré par borne inférieure de confiance (LCB μ − σ), marge de dérogation de +20 pts "
+             "(+140 pts en surcoinche FFB), socle humain conservé en situations calmes."],
             ["Oracle exact", "Solveur minimax rétrograde à cartes ouvertes (plafond théorique absolu)."],
         ],
         largeurs=[3.8, 12.8],
@@ -284,6 +325,13 @@ def section_methode_et_genese(doc):
     )
     paragraphe(
         doc,
+        "Avec **Belief v4 pur** (audit de 150 donnes), le Valet d'atout est retrouvé dans **85,5 %** "
+        "des cas (**94,0 %** sur les contrats ≥ 120), avec une MAE de **0,355** sur les atouts. Sans "
+        "aucun filtrage par les annonces, **32,4 %** d'enchères exactes, contre **8,0 %** pour "
+        "Belief v3 pur."
+    )
+    paragraphe(
+        doc,
         "En validation neurale pure sur 391 682 cartes inconnues non forcées, Belief v3 abaisse "
         "encore la Cross-Entropy de 0,9490 (Belief v2) à **0,9254** (Top-1 : **51,92 %** contre "
         "34,71 % pour l'uniforme sous contraintes)."
@@ -306,19 +354,37 @@ def section_methode_et_genese(doc):
             ["Enchères Pro v2 vs v1 — FFB", "2 000", "+18,95 ± 7,24 pts", "564 / 343 / 1 093", "2,9 × 10⁻⁷"],
             ["**V10 vs V9 — Standard (Global)**", "300", "+7,60 ± 11,76 pts\n(Capots : 1/1)", "104 / 65 / 131", "0,205"],
             ["**V10 vs V9 — FFB (Global)**", "300", "+2,97 ± 21,73 pts\n(Capots : 2/2)", "109 / 85 / 106", "0,789"],
+            ["**Belief v4 Pur (60 mondes) vs V10 — Standard**", "1 500", "+4,04 ± 2,90 pts\n(coinchés : +12,62)", "108 / 81 / 1 311", "0,0064"],
+            ["**Belief v4 Pur (60 mondes) vs V10 — FFB**", "1 500", "+8,87 ± 6,36 pts\n(coinchés : +27,89)", "325 / 303 / 872", "0,0064"],
+            ["AlphaMu (Plis 3–4) vs Belief v4 Pur — Standard", "2 000 cumulées", "+1,18 ± 1,16 pts", "31 / 19 / 1 950", "0,047"],
+            ["AlphaMu (Plis 3–4) vs Belief v4 Pur — FFB", "2 000 cumulées", "+2,65 ± 2,57 pts", "98 / 79 / 1 823", "0,043"],
+            ["**V11 vs V10 — Standard (jeu de la carte pur)**", "1 500", "+5,51 ± 2,81 pts\n(coinchés : +14,37)", "118 / 68 / 1 314", "0,0001"],
+            ["**V11 vs V10 — FFB (jeu de la carte pur)**", "1 500", "+13,17 ± 6,42 pts\n(coinchés : +37,84)", "353 / 282 / 865", "0,0001"],
+            ["Garde-Fou Capot Plis 1–2 (Std / FFB)", "150 Capots ciblés", "+5,00 ± 5,62 pts / +8,20 ± 9,22 pts", "3 / 0 / 147", "0,081"],
+            ["Match Play Bellman — Standard (duplicate)", "2 000 paires (4 000 matchs)", "+13 paires nettes\n(50,32 % ± 0,45 %)", "48 / 35 / 1 917", "0,1535"],
+            ["**Match Play Bellman — FFB (duplicate)**", "2 000 paires (4 000 matchs)", "+27 paires nettes\n(50,68 % ± 0,54 %)", "74 / 47 / 1 879", "0,0140"],
+            ["**V12 vs V11 — Standard (Enchères Ensemble LCB)**", "1 500", "+3,37 ± 2,97 pts\n(coinches −30 %)", "252 / 170 / 1 078", "0,0262"],
+            ["**V12 vs V11 — FFB (marge de surcoinche 140)**", "3 000", "+6,54 ± 4,50 pts\n(coinches −22 %)", "590 / 415 / 1 995", "0,0044"],
         ],
         largeurs=[5.5, 1.5, 4.3, 3.0, 2.3],
         taille=8.5,
     )
     paragraphe(
         doc,
-        "Transparence statistique : sur le duel final V10 vs V9 (300 donnes par barème), le ratio "
+        "Transparence statistique : sur le duel V10 vs V9 (300 donnes par barème), le ratio "
         "de victoires est nettement favorable (**213 V / 150 D** cumulés, 3/3 Capots réussis), "
         "mais les intervalles de confiance incluent zéro en raison de la forte variance des "
         "contrats coinchés. La supériorité de V10 est néanmoins solidement établie par les tests "
         "à grand volume de ses briques maîtresses : IA Enchères Pro v2 bat v1 à p < 10⁻⁷ sur "
         "2 000 donnes tout en conservant **+14,96 ± 3,43 pts** (Sec) et **+29,04 ± 7,21 pts** "
         "(FFB) face à la grille recommandée."
+    )
+    paragraphe(
+        doc,
+        "Progression de V10 à V12 : chaque brique majeure ajoutée depuis V10 a été certifiée séparément en "
+        "duplicate. Le champion **V12 bat V11 de +3,37 pts en Standard (p = 0,026)** et de "
+        "**+6,54 pts en FFB (p = 0,004)** ; sur ces deux barèmes, l'intervalle de confiance ne "
+        "contient pas zéro."
     )
 
 
@@ -350,6 +416,23 @@ def section_echecs_et_lecons(doc):
              "−1,5 ± 1,6 pts",
              "À 8 cartes par main, sacrifier une garde pour envoyer un signal coûte plus cher "
              "que l'information transmise."],
+            ["Filtrer les enchères par-dessus Belief v4 autorégressif",
+             "−2,82 ± 5,11 pts Std (−10,40 sur ≥ 120, p = 0,028)",
+             "**Piège du double conditionnement bayésien (P(W)²)** : le filtrage par les annonces écrase "
+             "les scénarios minoritaires. Supprimer le filtrage fait bondir le même modèle à "
+             "+4,04 / +8,87 pts."],
+            ["Remplacer Pli1Pro / Pli2Pro par un Transformer-Cartes (37 tokens, 310 000 décisions) "
+             "+ Ensemble + Lookahead Value",
+             "Parité (−0,82 ± 5,83 pts Std) ; régression de −5,42 Std / −13,49 FFB au fine-tuning C++ "
+             "stochastique à 8 mondes",
+             "Confirme le plafond des réseaux réactifs aux Plis 1–2 face à l'incertitude initiale : "
+             "une architecture plus puissante ne suffit pas."],
+            ["Avancer le solveur PIMC C++ au Pli 2 (4e position, 25 cartes)",
+             "Neutre : −0,24 ± 2,63 pts Std, +15 ms",
+             "Le Pli 3 reste la frontière optimale du calcul exact."],
+            ["Mode Capot exact C++ aux Plis 1–2 (120 Capots)",
+             "−4,17 ± 20,07 pts Std ; 2,8 s par coup, pics à 41 s",
+             "Remplacé avantageusement par le Garde-Fou Capot, qui coûte 0 ms."],
         ],
         largeurs=[4.8, 3.6, 8.2],
         taille=9,
@@ -359,12 +442,9 @@ def section_echecs_et_lecons(doc):
 def section_limites_et_simulateur(doc):
     titre(doc, "11. Limites actuelles et simulateur en ligne")
     puces(doc, [
-        "**Adversaires hors-système et psychologie** : Belief v3 et IA Enchères Pro supposent "
+        "**Adversaires hors-système et psychologie** : Belief v4 et l'Ensemble d'enchères V12 supposent "
         "des partenaires et adversaires globalement rationnels ; un bluff extrême ou un sous-marin "
         "volontaire humain peuvent temporairement décaler l'estimation des mains cachées.",
-        "**Score du match non encore intégré aux coinches neuronales** : IA Enchères Pro optimise "
-        "l'espérance de Marque Nette d'une donne isolée (0–0), sans ajuster encore sa tolérance "
-        "au risque selon l'écart au score global du match (1 000 ou 1 500 pts).",
         "**Variantes locales** : le Tout-Atout, le Sans-Atout et les règles locales dérogatoires "
         "ne sont pas couverts par cette version.",
     ])
@@ -372,7 +452,7 @@ def section_limites_et_simulateur(doc):
     encadre(
         doc,
         "**Simulateur en ligne gratuit : https://coinche-ia.onrender.com**\n"
-        "Affrontez **Jeu rapide** (réseau V2 instantané) ou **Jeu expert (BotChampionV10)** "
+        "Affrontez **Jeu rapide** (réseau V2 instantané) ou **Jeu expert (BotChampionV12)** "
         "en barème Standard (1 000 pts) ou Officiel FFB (1 500 pts), avec **Mode Professeur** "
         "(analyse des enchères et de chaque pli), conseils de Match Play et revue pli par pli. "
         "Compatible ordinateur et **téléphone en mode paysage** (ajoutable sur l'écran d'accueil "

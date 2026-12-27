@@ -63,7 +63,7 @@ def annexe_fiche(doc):
             ["Ligne d'arrivée (Match serré)", "À moins de 80 pts du but : plafonner à 80 même avec jeu de 100 pour supprimer le risque de chute."],
             ["Passager Clandestin (FFB)", "Il manque ≤ 60 pts ET avance ≥ 130 pts : passer systématiquement, la défense clôt le match."],
             ["Belote annoncée au jeu", "Le deuxième honneur d'atout est garanti : comptabiliser cet atout permet de dérouler ses As 1 à 2 plis plus tôt."],
-            ["Convention As-10", "En attaque sur pli garanti : défausser l'As depuis As-10. En défense sur pli perdu : jeter le 10."],
+            ["Convention As-10", "En attaque sur pli garanti : défausser l'As depuis As-10. En défense sur pli perdu depuis As-10 sec : jeter le 10 (sauve 1 pt)."],
         ],
         largeurs=[5.4, 11.2],
         taille=9,
