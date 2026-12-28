@@ -1,5 +1,6 @@
 from partie import annonce_valide
 import os
+import copy
 import json
 import time
 import uuid
@@ -16,8 +17,9 @@ from bot_mc_ia_v6 import FICHIER_V6_RESEAU as _FICHIER_V6_RESEAU
 from bot_champion_v12 import BotChampionV12
 from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
-from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain
+from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain, conseil_carte_live, conseil_enchere_live
 
+APP_VERSION = "12.1"
 FICHIER_V6_RESEAU = str(
     Path(__file__).resolve().with_name(_FICHIER_V6_RESEAU)
 )
@@ -166,7 +168,20 @@ def demarrer_nouvelle_donne(partie):
 def finaliser_distribution_apres_coupe(partie):
     partie["attente_coupe_humain"] = False
     mains = paquet.distribuer_323(partie["paquet"], donneur=partie["donneur"])
-    partie["mains"] = [mains[i] for i in range(4)]
+    # Instantané de début de donne : « Rejouer la donne » restaure ces mains, ce donneur et ce score d'avant clôture
+    partie["donne_rejouable"] = {
+        "donneur": partie["donneur"],
+        "mains": [list(mains[i]) for i in range(4)],
+        "scores": list(partie["scores"]),
+        "feuille_marque": copy.deepcopy(partie.get("feuille_marque", [])),
+        "stats_match": copy.deepcopy(partie.get("stats_match")),
+    }
+    poser_donne(partie, mains)
+
+
+def poser_donne(partie, mains):
+    """Pose les 4 mains et remet la donne à zéro, au début des enchères."""
+    partie["mains"] = [list(mains[i]) for i in range(4)]
     partie["main_initiale_humain"] = list(partie["mains"][0])
     partie["mains_initiales_toutes"] = [list(m) for m in partie["mains"]]
     partie["contrat"] = None
@@ -185,6 +200,7 @@ def finaliser_distribution_apres_coupe(partie):
     partie["dernier_pli"] = None
     partie["bulles"] = ["", "", "", ""]
     partie["info_pli_termine"] = None
+    partie["conseil_live"] = None
     partie["etat"] = "annonces"
     partie["tour"] = (partie["donneur"] + 1) % 4
     qui_commence = "À VOUS d'ouvrir les enchères !" if partie["tour"] == 0 else f"À {nom_joueur(partie['tour'])} de parler."
@@ -632,7 +648,7 @@ def cloturer_donne(partie, session_data):
 @app.route("/")
 def index():
     partie, bots, data = obtenir_session()
-    return render_template("index.html")
+    return render_template("index.html", version=APP_VERSION)
 
 
 @app.route("/api/etat")
@@ -700,7 +716,8 @@ def get_etat():
         "match_termine": partie["match_termine"],
         "bilan_match": partie["bilan_match"],
         "feuille_marque": partie.get("feuille_marque", []),
-        "bareme": data.get("bareme", "contrat")
+        "bareme": data.get("bareme", "contrat"),
+        "version": APP_VERSION
     })
 
 
@@ -804,6 +821,68 @@ def route_nouvelle_donne():
     partie["donneur"] = (partie["donneur"] + 1) % 4
     demarrer_nouvelle_donne(partie)
     return jsonify({"succes": True, "etat": partie["etat"]})
+
+
+@app.route("/api/rejouer_donne", methods=["POST"])
+def route_rejouer_donne():
+    """Annule la donne terminée (score et feuille d'avant) et la relance : mêmes mains, même donneur, enchères depuis le début."""
+    partie, bots, data = obtenir_session()
+    snap = partie.get("donne_rejouable")
+    if partie["etat"] != "debrief" or not snap:
+        return jsonify({"erreur": "Aucune donne terminée à rejouer"}), 400
+    partie["scores"] = list(snap["scores"])
+    partie["feuille_marque"] = copy.deepcopy(snap["feuille_marque"])
+    partie["stats_match"] = copy.deepcopy(snap["stats_match"])
+    partie["donneur"] = snap["donneur"]
+    partie["match_termine"] = False
+    partie["bilan_match"] = None
+    partie["coups_a_analyser"] = []
+    poser_donne(partie, snap["mains"])
+    partie["message"] = "Donne rejouée à l'identique. " + partie["message"]
+    return jsonify({"succes": True, "scores": list(partie["scores"])})
+
+
+def calculer_conseil_live(partie, data):
+    """Exécuté sur l'exécuteur du Professeur : une seule évaluation par état de jeu (le double clic lit le cache)."""
+    cle = (partie["etat"], len(partie["encheres"]), len(partie["historique"]))
+    cache = partie.get("conseil_live")
+    if cache and cache["cle"] == cle:
+        return cache["conseil"]
+    if partie["etat"] == "annonces":
+        conseil = conseil_enchere_live(
+            partie["mains"][0], partie["encheres"], partie["contrat"], partie["reponse_coinche"],
+            partie["scores"][0], partie["scores"][1], data.get("bareme", "contrat")
+        )
+    else:
+        atout = partie["contrat"]["atout"]
+        jouables = cartes_jouables(partie["mains"][0], partie["pli_en_cours"], atout, 0, REGLES_STANDARD)
+        belote_declaree = (
+            (partie["joueur_belote"], partie["belote_etape"])
+            if partie.get("joueur_belote") is not None and partie.get("belote_etape", 0) > 0
+            else None
+        )
+        conseil = conseil_carte_live(
+            list(partie["mains"][0]), jouables, list(partie["pli_en_cours"]), dict(partie["contrat"]),
+            list(partie["historique"]), list(partie["encheres"]), belote_declaree
+        )
+    partie["conseil_live"] = {"cle": cle, "conseil": conseil}
+    return conseil
+
+
+@app.route("/api/conseil_live", methods=["POST"])
+def route_conseil_live():
+    """Conseil du Professeur en direct, réservé au tour du joueur Sud (enchères ou jeu de la carte)."""
+    partie, bots, data = obtenir_session()
+    tour_humain = partie["tour"] == 0 and (
+        partie["etat"] == "annonces" or (partie["etat"] == "jeu" and len(partie["pli_en_cours"]) < 4)
+    )
+    if not tour_humain:
+        return jsonify({"erreur": "Ce n'est pas votre tour"}), 400
+    try:
+        return jsonify(_EXECUTEUR_PROFESSEUR.submit(calculer_conseil_live, partie, data).result())
+    except Exception as e:
+        print(f"Avertissement conseil live: {e}", flush=True)
+        return jsonify({"erreur": "Conseil indisponible"}), 500
 
 
 @app.route("/api/export_donne")
@@ -935,7 +1014,7 @@ def route_rapport():
 
 @app.route("/health")
 def health():
-    return {"status": "ok", "champion": "V12"}, 200
+    return {"status": "ok", "champion": "V12", "version": APP_VERSION}, 200
 
 
 port = int(os.environ.get("PORT", 5001))

@@ -11,6 +11,7 @@ from detective_v3 import imaginer_v3
 from ia_joueur import cartes_sont_equivalentes_rapide
 from bot_mc_ia_v6 import BotMCIAv6, FICHIER_V6_RESEAU
 from bot_champion_v8 import BotChampionV8
+from bot_champion_v12 import BotChampionV12
 from ia_encheres_v12 import JoueurEncheresV12
 from ia_encheres_pro import (
     candidats_encheres_chaudes,
@@ -447,6 +448,129 @@ def force_defensive_coinche(main, atout):
     return force
 
 
+def classer_options_enchere(main_depart, joueur, dernier_c, encheres_avant, decision_recommandee, extras, couleurs_adv, regles_act, bot_v9_enc):
+    """Note les options d'une situation chaude : (meilleure action, [(action, écart en pts)] trié), ou (None, []) si moins de 2 options."""
+    cands = list(candidats_encheres_chaudes(
+        main_depart, joueur, dernier_c, encheres_avant, decision_recommandee, regles_act
+    ))
+    for extra in extras:
+        if extra not in cands and not (isinstance(extra, tuple) and extra[1] in couleurs_adv):
+            cands.append(extra)
+    if len(cands) < 2:
+        return None, []
+    vals = bot_v9_enc._modele_decision(
+        main_depart, joueur, dernier_c, encheres_avant, cands, regles_act, decision_recommandee
+    )
+    max_v = max(float(value) for value in vals)
+    meilleure_action = cands[max(range(len(vals)), key=lambda index: float(vals[index]))]
+    scored = sorted(
+        [(act, (float(v) - max_v) * 100.0) for act, v in zip(cands, vals)],
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    return meilleure_action, scored
+
+
+_BOT_CHAMPION = None
+
+
+def _bot_champion():
+    """Champion V12 partagé (chargé au premier conseil : sa décision inclut le Match Play Bellman)."""
+    global _BOT_CHAMPION
+    if _BOT_CHAMPION is None:
+        _BOT_CHAMPION = BotChampionV12()
+    return _BOT_CHAMPION
+
+
+def _libelle_enchere(action):
+    return f"{action[0]} {action[1]}" if isinstance(action, tuple) else str(action).upper()
+
+
+def conseil_enchere_live(main, encheres, contrat, en_reponse_coinche, score_nous, score_eux, bareme="contrat"):
+    """Conseil en direct aux enchères du joueur Sud : même modèle que l'analyse, Bellman en zone de fin de match."""
+    if en_reponse_coinche:
+        return {
+            "recommande": "Passe",
+            "options": [],
+            "notes": ["Coinché : seules Passe ou Surcoinche sont légales. Passe de sécurité conseillée."],
+        }
+
+    regles_act = VARIANTE_POINTS_FAITS if bareme != "contrat" else REGLES_STANDARD
+    dernier_c = None
+    for j_prec, act_prec in encheres:
+        if isinstance(act_prec, tuple):
+            dernier_c = {"valeur": act_prec[0], "atout": act_prec[1], "joueur": j_prec, "coinche": 0, "capot": False}
+
+    sys_v2 = SysV2()
+    sys_v2.encheres = list(encheres)
+    decision_recommandee = sys_v2.annoncer(main, 0, dernier_c, regles_act)
+    bot_v9_enc = JoueurEncheresV12(lambda_lcb=1.0, marge_derogation_pts=20.0)
+    bot_v9_enc.encheres = list(encheres)
+    decision_v9 = bot_v9_enc.annoncer(main, 0, dernier_c, regles_act)
+    couleurs_adv = {act[1] for j_p, act in encheres if isinstance(act, tuple) and j_p % 2 != 0}
+
+    options = []
+    if est_situation_chaude(main, 0, dernier_c, encheres, decision_recommandee):
+        meilleure_action, scored = classer_options_enchere(
+            main, 0, dernier_c, encheres, decision_recommandee,
+            (decision_v9,), couleurs_adv, regles_act, bot_v9_enc,
+        )
+        for act, ecart in scored[:4]:
+            options.append({
+                "libelle": _libelle_enchere(act),
+                "ecart": "Meilleur" if act == meilleure_action else f"−{abs(ecart):.0f} pts",
+                "top": act == meilleure_action,
+            })
+
+    notes = []
+    recommande = decision_v9
+    decision_match = conseil_match_play(main, encheres, contrat, score_nous, score_eux, bareme)
+    if decision_match is not None:
+        recommande = decision_match
+        notes.append("🏁 Fin de match : conseil Match Play (Bellman).")
+
+    if dernier_c and dernier_c["joueur"] % 2 != 0:
+        force = force_defensive_coinche(main, dernier_c["atout"])
+        seuil_reco = max(1, 4 - (dernier_c["valeur"] - 80) // 20)
+        if force >= seuil_reco:
+            notes.append(f"💡 Coinche possible : force {force} (seuil conseillé : {seuil_reco}).")
+
+    return {"recommande": _libelle_enchere(recommande), "options": options, "notes": notes}
+
+
+def conseil_match_play(main, encheres, contrat, score_nous, score_eux, bareme="contrat"):
+    """Décision du Champion V12 corrigée par Bellman, uniquement en zone de fin de match (None sinon)."""
+    bot = _bot_champion()
+    bot.encheres = list(encheres)
+    bot.scores_match = (score_nous, score_eux)
+    regles = dict(REGLES_STANDARD, mode_score=bareme)
+    if bot._contexte_match_play(0, contrat, regles) is None:
+        return None
+    return bot.annoncer(main, 0, contrat, regles)
+
+
+def conseil_carte_live(main, jouables, pli, contrat, historique, encheres, belote_declaree=None):
+    """Conseil en direct au jeu de la carte : évaluation de l'analyse, sans carte jouée."""
+    analyse = evaluer_decision_carte(
+        main, jouables, pli, contrat, 0, jouables[0], historique, encheres, REGLES_STANDARD,
+        belote_declaree=belote_declaree,
+    )
+    options = analyse["options"]
+    meilleure = next((o for o in options if o["top"]), options[0])
+    pct_meilleure = int(meilleure["proba"].split()[0]) if meilleure["proba"].endswith("%") else 0
+    liste = []
+    for o in options:
+        if o["top"]:
+            ecart = "Meilleur"
+        elif o["proba"].endswith("pts"):
+            ecart = o["proba"]  # Plis 1–2 : écart de la politique, en points
+        else:
+            ecart_pct = pct_meilleure - int(o["proba"].split()[0])  # Plis 3–8 : écart de chances de victoire
+            ecart = f"−{ecart_pct} %" if ecart_pct else "Égal"
+        liste.append({"libelle": o["carte"], "ecart": ecart, "top": o["top"]})
+    return {"recommande": meilleure["carte"], "options": liste, "notes": []}
+
+
 def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, score_nous=0, score_eux=0, bareme="contrat"):
     """Analyse les enchères jouées et donne une recommandation concise."""
     commentaires = []
@@ -523,23 +647,11 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
 
         # Les options sont évaluées avec le même modèle que la recommandation.
         if est_situation_chaude(main_depart, joueur_humain, dernier_c, encheres_avant, decision_recommandee):
-            cands = list(candidats_encheres_chaudes(
-                main_depart, joueur_humain, dernier_c, encheres_avant, decision_recommandee, regles_act
-            ))
-            for extra in (decision_v9, action):
-                if extra not in cands and not (isinstance(extra, tuple) and extra[1] in couleurs_adv_tour):
-                    cands.append(extra)
-            if len(cands) >= 2:
-                vals = bot_v9_enc._modele_decision(
-                    main_depart, joueur_humain, dernier_c, encheres_avant, cands, regles_act, decision_recommandee
-                )
-                max_v = max(float(value) for value in vals)
-                meilleure_action = cands[max(range(len(vals)), key=lambda index: float(vals[index]))]
-                scored = sorted(
-                    [(act, (float(v) - max_v) * 100.0) for act, v in zip(cands, vals)],
-                    key=lambda item: item[1],
-                    reverse=True,
-                )
+            meilleure_action, scored = classer_options_enchere(
+                main_depart, joueur_humain, dernier_c, encheres_avant, decision_recommandee,
+                (decision_v9, action), couleurs_adv_tour, regles_act, bot_v9_enc,
+            )
+            if scored:
                 top_show = scored[:4]
                 if all(act != action for act, _ in top_show):
                     top_show.extend(item for item in scored if item[0] == action)
@@ -551,6 +663,11 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
                 commentaires.append("  Options : " + " · ".join(options_text))
 
         # Notation et recommandation unique
+        ecart_action = (
+            next((abs(ec) for a, ec in scored if a == action), None)
+            if commentaires and commentaires[-1].startswith("  Options : ")
+            else None
+        )
         note_tour = 0.6
         if annonce_adverse:
             commentaires.append(f"  ⚠️ Couleur déjà annoncée par l'adversaire : {action_nom}.")
@@ -559,6 +676,9 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
         elif action == decision_v9:
             commentaires.append(f"  ✅ Excellent choix : {action_nom}.")
             note_tour = 1.0
+        elif ecart_action is not None and ecart_action <= 10.0:
+            commentaires.append(f"  👍 Bon choix : {action_nom} (quasi équivalent à {nom_v9}).")
+            note_tour = 0.9
         else:
             commentaires.append(f"  ⚠️ Préférable : {nom_v9}.")
             if action != "passe" and decision_v9 == "passe":

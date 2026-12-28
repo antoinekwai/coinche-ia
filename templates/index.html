@@ -530,8 +530,23 @@
         .btn-sticky-container { position: sticky; bottom: -16px; margin: 16px -16px -16px -16px; padding: 12px 16px; background: #111418; border-top: 1px solid #2d6a4f; z-index: 15; }
         .btn-next-donne { width: 100%; padding: 12px; font-size: 14px; background: #2ec4b6; color: #fff; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; }
         .btn-next-donne:hover { background: #20a396; }
+        .btn-duo { display: flex; gap: 8px; }
+        .btn-duo > button { flex: 1 1 0; min-width: 0; }
+        .btn-rejouer-donne { padding: 12px; font-size: 14px; background: #2a313b; color: #2ec4b6; border: 1px solid #2ec4b6; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .btn-rejouer-donne:hover { background: #33404d; }
+        /* Zone scrollable du Professeur : marge basse pour que les Pli 5–8 ne passent jamais sous le pied fixe */
+        #professor-panel { padding-bottom: 84px; }
 
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; padding: 15px; }
+
+        /* CONSEIL PROFESSEUR EN DIRECT (💡) : bandeau discret en haut à droite, non bloquant (seul ✕ capte le clic) */
+        #conseil-live { position: absolute; top: 44px; right: 12px; z-index: 48; width: max-content; max-width: min(270px, 60%); background: rgba(17,20,24,0.94); border: 1.5px solid #ffd166; border-radius: 10px; padding: 6px 10px; font-size: 12px; color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.6); pointer-events: none; }
+        #conseil-live .conseil-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; color: #ffd166; }
+        #conseil-live .conseil-close { pointer-events: auto; background: transparent; border: none; color: #adb5bd; font-size: 14px; cursor: pointer; padding: 0 2px; }
+        #conseil-live .conseil-ligne { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; color: #ced4da; }
+        #conseil-live .conseil-ligne.top { color: #74c69d; font-weight: bold; }
+        #conseil-live .conseil-note { margin-top: 4px; font-size: 11px; color: #adb5bd; }
+        .opt-version { text-align: center; font-size: 11px; color: #6c757d; margin-top: 6px; }
 
         /* DISTRIBUTION ANIMÉE */
         #deal-animation-stage { display: none; position: absolute; inset: 0; z-index: 100; pointer-events: none; overflow: hidden; }
@@ -1231,6 +1246,125 @@
             .mode-replay #area-west { left: max(6px, env(safe-area-inset-left)); }
             .mode-replay #area-east { right: 6px; }
             .mode-replay #center-trick { width: clamp(130px, 22vw, 190px); }
+
+            /* REPLAY PAYSAGE : 4 rangées alignées pleine largeur, cartes maximisées */
+            .mode-replay { --rh: clamp(48px, 15dvh, 72px); }
+            .mode-replay:has(#center-trick:empty) { --rh: clamp(62px, 19.5dvh, 92px); }
+            .mode-replay .card-wrap.mini,
+            .mode-replay #hand-south .card-wrap {
+                height: var(--rh);
+                margin-left: calc(var(--rh) * -0.22);
+            }
+            .mode-replay .card-wrap.mini:first-child,
+            .mode-replay #hand-south .card-wrap:first-child { margin-left: 0; }
+
+            .mode-replay #area-north,
+            .mode-replay #area-east,
+            .mode-replay #area-west,
+            .mode-replay #area-south {
+                position: relative;
+                top: auto;
+                bottom: auto;
+                left: auto;
+                right: auto;
+                transform: none;
+                flex: 0 0 auto;
+                width: 100%;
+                height: var(--rh);
+                min-height: var(--rh);
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 10px;
+                padding: 0 10px;
+                box-sizing: border-box;
+            }
+            .mode-replay #area-south { padding-left: 118px; }
+            .mode-replay #area-north .player-header,
+            .mode-replay #area-east .player-header,
+            .mode-replay #area-west .player-header {
+                flex: 0 0 98px;
+                width: 98px;
+                display: flex;
+                justify-content: flex-end;
+                align-items: center;
+                gap: 4px;
+                margin: 0;
+            }
+            .mode-replay #area-north .player-name,
+            .mode-replay #area-east .player-name,
+            .mode-replay #area-west .player-name {
+                font-size: 10px;
+                padding: 2px 7px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .mode-replay #area-north .hand,
+            .mode-replay #area-east .hand,
+            .mode-replay #area-west .hand,
+            .mode-replay #area-south .hand {
+                height: var(--rh);
+                min-height: 0;
+                justify-content: flex-start;
+                align-items: center;
+            }
+
+            .mode-replay .middle-row {
+                flex: 1 1 auto;
+                flex-direction: column;
+                justify-content: space-evenly;
+                align-items: stretch;
+                gap: 6px;
+                padding: 4px 0;
+            }
+            .mode-replay #area-east { order: 1; }
+            .mode-replay #area-west { order: 3; }
+
+            .mode-replay #center-trick {
+                --tc-h: var(--rh);
+                order: 2;
+                position: relative;
+                top: auto;
+                bottom: auto;
+                left: auto;
+                width: 100%;
+                height: auto;
+                min-height: 0;
+                transform: none;
+                border: none;
+                background: transparent;
+                container-type: normal;
+                display: flex;
+                justify-content: flex-start;
+                align-items: center;
+                padding-left: 118px;
+                gap: 10px;
+                box-sizing: border-box;
+            }
+            .mode-replay #center-trick:empty { display: none; }
+            .mode-replay #center-trick .trick-card {
+                position: relative;
+                left: auto;
+                right: auto;
+                top: auto;
+                bottom: auto;
+                transform: none;
+                flex: 0 0 auto;
+            }
+            .mode-replay #center-trick .trick-card > span { position: static; margin: 0; }
+            .mode-replay #center-trick .pos-west { order: 1; }
+            .mode-replay #center-trick .pos-north { order: 2; }
+            .mode-replay #center-trick .pos-south { order: 3; }
+            .mode-replay #center-trick .pos-east { order: 4; }
+            .mode-replay #center-trick .trick-winner-banner {
+                position: static;
+                transform: none;
+                order: 5;
+                font-size: 9px;
+                padding: 2px 6px;
+            }
         }
     </style>
 </head>
@@ -1286,6 +1420,7 @@
             <button onclick="validerAccueilEtLancer()" style="width:100%; padding:14px; font-size:16px; background:#ffd166; color:#111; font-weight:bold; border:none; border-radius:8px; cursor:pointer;">
                 ▶ Commencer la partie
             </button>
+            <div style="margin-top:10px; font-size:10px; color:#6c757d;">Version {{ version }} — BotChampionV12</div>
 
         </div>
     </div>
@@ -1388,6 +1523,7 @@
                 <span>Score : <span id="score-nous">0</span> — <span id="score-eux">0</span></span>
                 <span style="font-size:11px; color:#adb5bd;">(Obj: <span id="score-obj">1000</span>)</span>
                 <button onclick="ouvrirFeuilleMarque()" style="background:#2b303c; border:1px solid #74c69d; color:#74c69d; padding:2px 8px; font-size:11px; border-radius:10px; cursor:pointer; font-weight:bold; margin-left:4px;">📋 Feuille</button>
+                <button id="btn-conseil-live" onclick="basculerConseilLive()" title="Conseil du Professeur" aria-label="Conseil du Professeur" style="display:none; background:#2b303c; border:1px solid #ffd166; color:#ffd166; padding:2px 8px; font-size:11px; border-radius:10px; cursor:pointer; font-weight:bold; margin-left:4px;">💡</button>
                 <button class="btn-options" onclick="ouvrirOptions()" title="Options" aria-label="Options">⚙️</button>
             </div>
 
@@ -1398,6 +1534,9 @@
         </div>
 
         <div id="points-donne"></div>
+
+        <!-- CONSEIL PROFESSEUR EN DIRECT (non bloquant : seul le bouton ✕ capte le clic) -->
+        <div id="conseil-live" role="status" aria-live="polite" style="display:none;"></div>
 
         <div id="replay-bar">
             <span id="replay-label">Pli <b id="replay-num">1</b>/8</span>
@@ -1514,7 +1653,10 @@
         </div>
 
         <div class="btn-sticky-container">
-            <button class="btn-next-donne" onclick="nouvelleDonneDepuisProfesseur();">Donne Suivante ➔</button>
+            <div class="btn-duo">
+                <button class="btn-rejouer-donne" onclick="rejouerDonne()" title="Rejouer la même donne (mêmes mains, même donneur)">↺ Rejouer</button>
+                <button class="btn-next-donne" onclick="nouvelleDonneDepuisProfesseur();">Suivante →</button>
+            </div>
         </div>
     </div>
 
@@ -1587,6 +1729,7 @@
                     <a class="opt-action opt-lien" href="/rapport" target="_blank" rel="noopener">📖 Lire l'étude (Rapport)</a>
                 </div>
             </div>
+            <div class="opt-version">Version {{ version }} — BotChampionV12</div>
         </div>
     </div>
 
@@ -2035,6 +2178,11 @@
             }
             majCompteurPoints();
 
+            // Conseil 💡 : visible seulement quand le joueur Sud parle ou joue ; il se ferme dès que la main change
+            const monTourConseil = (etatJeu.tour === 0 && (etatJeu.etat === 'annonces' || etatJeu.etat === 'jeu'));
+            document.getElementById('btn-conseil-live').style.display = monTourConseil ? 'inline-block' : 'none';
+            if (!monTourConseil) fermerConseilLive();
+
             // Reconcile cards by identity so legal-move changes preserve DOM nodes.
             const southHand = document.getElementById('hand-south');
             const handCards = etatJeu.main_humain || [];
@@ -2378,6 +2526,57 @@
             nouvelleDonne();
         }
 
+        // Rejouer la donne terminée (Professeur) : mêmes mains, même donneur, enchères depuis le début
+        function rejouerDonne() {
+            document.getElementById('modal-donne').style.display = 'none';
+            nouvelleDonne(true);
+        }
+
+        // CONSEIL PROFESSEUR EN DIRECT (💡) : popover non bloquant, fermé dès que le joueur annonce ou joue
+        let conseilSeq = 0;
+
+        function conseilEntete(titre) {
+            return `<div class="conseil-head"><span>${titre}</span><button class="conseil-close" onclick="fermerConseilLive()" aria-label="Fermer">✕</button></div>`;
+        }
+
+        function renderConseilLive(conseil) {
+            const lignes = conseil.options.map(o => `<div class="conseil-ligne${o.top ? ' top' : ''}"><span>${o.libelle}</span><b>${o.ecart}</b></div>`).join('');
+            const notes = conseil.notes.map(n => `<div class="conseil-note">${n}</div>`).join('');
+            return conseilEntete(`💡 Conseil : <b>${conseil.recommande}</b>`) + lignes + notes;
+        }
+
+        async function basculerConseilLive() {
+            const box = document.getElementById('conseil-live');
+            if (box.style.display === 'block') {
+                fermerConseilLive();
+                return;
+            }
+            const seq = ++conseilSeq;
+            const btn = document.getElementById('btn-conseil-live');
+            btn.disabled = true;
+            box.innerHTML = conseilEntete('💡 Analyse en cours…');
+            box.style.display = 'block';
+            try {
+                const res = await fetch('/api/conseil_live', { method: 'POST' });
+                const conseil = await res.json();
+                if (!res.ok) throw new Error(conseil.erreur || `HTTP ${res.status}`);
+                if (seq === conseilSeq) box.innerHTML = renderConseilLive(conseil);
+            } catch (e) {
+                console.error("Erreur conseil_live:", e);
+                if (seq === conseilSeq) box.innerHTML = conseilEntete('💡 Conseil indisponible');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function fermerConseilLive() {
+            conseilSeq++;
+            const box = document.getElementById('conseil-live');
+            if (!box) return;
+            box.style.display = 'none';
+            box.innerHTML = '';
+        }
+
         // Étiquette sous la carte jouée : nom complet (desktop) / nom court (mobile paysage)
         function etiquettePli(nom) {
             const court = nom.includes('Sud') ? 'Vous' : nom.includes('Nord') ? 'Nord' : nom;
@@ -2630,6 +2829,7 @@
 
         async function actionEnchere(choix) {
             getAudioContext();
+            fermerConseilLive();
             await fetch('/api/action_enchere', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -2679,6 +2879,7 @@
             }
             coupHumainEnCours = true;
             getAudioContext();
+            fermerConseilLive();
             playCardSound();
 
             const carteStr = `${rang}${couleur}`;
@@ -2849,7 +3050,7 @@
             }, 300);
         }
 
-         async function nouvelleDonne() {
+         async function nouvelleDonne(rejouer=false) {
             boucleActive = false;
             indexReplayPli = null;
             pliSelectionne = null;
@@ -2883,9 +3084,14 @@
             document.getElementById('hand-west').innerHTML = '';
             document.getElementById('hand-east').innerHTML = '';
 
-            const res = await fetch('/api/nouvelle_donne', { method: 'POST' });
+            // Rejouer : même donne (mêmes mains, même donneur) ; sinon donne suivante
+            const res = await fetch(rejouer ? '/api/rejouer_donne' : '/api/nouvelle_donne', { method: 'POST' });
+            if (!res.ok) {
+                await actualiser();
+                return;
+            }
             const data = await res.json();
-            
+
             if (data.etat === 'coupe') {
                 await actualiser();
             } else {
