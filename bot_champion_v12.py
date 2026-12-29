@@ -29,4 +29,44 @@ class BotChampionV12(BotChampionV11):
         self._encherisseur = _encherisseur_v12(1.0, 20.0)
 
 
-__all__ = ["BotChampionV12"]
+
+
+class BotChampionV12Rapide(BotChampionV12):
+    """Mode rapide V12 (0 Mo RAM en plus, ~8 ms/coup) :
+    - Enchères : Ensemble V12 LCB + Match Play Bellman (sans Détecteur Capot C++)
+    - Plis 1-2 : Pli1Pro + Garde-Fou v2, Pli2Pro, Garde-Fou Capot
+    - Pli 3    : réseau V2
+    - Plis 4-8 : Belief v4 Pur (10 mondes) + SolveurExactCPP
+    """
+
+    nom = "Rapide (V12)"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.nb_simulations_v11 = 10
+
+    def annoncer(self, main, joueur, contrat, regles):
+        ctx = self._contexte_match_play(joueur, contrat, regles)
+        if ctx is not None and self._passager_clandestin(joueur, contrat, ctx):
+            self.compteurs_match_play["passager"] += 1
+            return "passe"
+        self._encherisseur.encheres = list(self.encheres or [])
+        decision = self._encherisseur.annoncer(main, joueur, contrat, regles)
+        if ctx is None:
+            return decision
+        return self._arbitrer_match_play(decision, main, joueur, contrat, ctx)
+
+    def jouer_carte(self, main, jouables, pli, contrat, joueur, regles):
+        if len(jouables) <= 1:
+            return jouables[0]
+        from ia_belief_v2 import _merge_history_and_pli
+        n_jouees = len(_merge_history_and_pli(self.historique, pli))
+        if 8 <= n_jouees < 12:
+            self.ia_v2.historique = list(self.historique)
+            self.ia_v2.encheres = list(self.encheres) if self.encheres else []
+            self.ia_v2.belote_declaree = self.belote_declaree
+            return self.ia_v2.jouer_carte(main, jouables, pli, contrat, joueur, regles)
+        return super().jouer_carte(main, jouables, pli, contrat, joueur, regles)
+
+
+__all__ = ["BotChampionV12", "BotChampionV12Rapide"]

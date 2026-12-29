@@ -14,7 +14,7 @@ from jouer import trier_main
 import paquet
 from bot_mc_ia import BotMCIA
 from bot_mc_ia_v6 import FICHIER_V6_RESEAU as _FICHIER_V6_RESEAU
-from bot_champion_v12 import BotChampionV12
+from bot_champion_v12 import BotChampionV12, BotChampionV12Rapide
 from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain, conseil_carte_live, conseil_enchere_live
@@ -34,7 +34,7 @@ class BotGrandMaitre(BotChampionV12):
 
 def obtenir_bots(niveau):
     if niveau == "normal":
-        return [None, JoueurIA_V2(fichier=FICHIER_V6_RESEAU), JoueurIA_V2(fichier=FICHIER_V6_RESEAU), JoueurIA_V2(fichier=FICHIER_V6_RESEAU)]
+        return [None, BotChampionV12Rapide(), BotChampionV12Rapide(), BotChampionV12Rapide()]
     return [None, BotGrandMaitre(), BotGrandMaitre(), BotGrandMaitre()]
 
 
