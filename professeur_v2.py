@@ -11,7 +11,7 @@ from detective_v3 import imaginer_v3
 from ia_joueur import cartes_sont_equivalentes_rapide
 from bot_mc_ia_v6 import BotMCIAv6, FICHIER_V6_RESEAU
 from bot_champion_v8 import BotChampionV8
-from bot_champion_v12 import BotChampionV12
+from bot_champion_v13 import BotChampionV13, FICHIER_ENSEMBLE_V13
 from ia_encheres_v12 import JoueurEncheresV12
 from ia_encheres_pro import (
     candidats_encheres_chaudes,
@@ -478,7 +478,7 @@ def _bot_champion():
     """Champion V12 partagé (chargé au premier conseil : sa décision inclut le Match Play Bellman)."""
     global _BOT_CHAMPION
     if _BOT_CHAMPION is None:
-        _BOT_CHAMPION = BotChampionV12()
+        _BOT_CHAMPION = BotChampionV13()
     return _BOT_CHAMPION
 
 
@@ -504,7 +504,7 @@ def conseil_enchere_live(main, encheres, contrat, en_reponse_coinche, score_nous
     sys_v2 = SysV2()
     sys_v2.encheres = list(encheres)
     decision_recommandee = sys_v2.annoncer(main, 0, dernier_c, regles_act)
-    bot_v9_enc = JoueurEncheresV12(lambda_lcb=1.0, marge_derogation_pts=20.0)
+    bot_v9_enc = JoueurEncheresV12(fichier_ensemble=FICHIER_ENSEMBLE_V13, lambda_lcb=1.0, marge_derogation_pts=20.0)
     bot_v9_enc.encheres = list(encheres)
     decision_v9 = bot_v9_enc.annoncer(main, 0, dernier_c, regles_act)
     couleurs_adv = {act[1] for j_p, act in encheres if isinstance(act, tuple) and j_p % 2 != 0}
@@ -581,7 +581,7 @@ def analyser_encheres_humain(main_depart, encheres_partie, joueur_humain=0, scor
     sys_v2 = SysV2()
 
     regles_act = VARIANTE_POINTS_FAITS if bareme != "contrat" else REGLES_STANDARD
-    bot_v9_enc = JoueurEncheresV12(lambda_lcb=1.0, marge_derogation_pts=20.0)
+    bot_v9_enc = JoueurEncheresV12(fichier_ensemble=FICHIER_ENSEMBLE_V13, lambda_lcb=1.0, marge_derogation_pts=20.0)
 
 
     notes_actions = []

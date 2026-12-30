@@ -14,12 +14,12 @@ from jouer import trier_main
 import paquet
 from bot_mc_ia import BotMCIA
 from bot_mc_ia_v6 import FICHIER_V6_RESEAU as _FICHIER_V6_RESEAU
-from bot_champion_v12 import BotChampionV12, BotChampionV12Rapide
+from bot_champion_v13 import BotChampionV13, BotChampionV13Rapide
 from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain, conseil_carte_live, conseil_enchere_live
 
-APP_VERSION = "12.1"
+APP_VERSION = "13.0"
 FICHIER_V6_RESEAU = str(
     Path(__file__).resolve().with_name(_FICHIER_V6_RESEAU)
 )
@@ -27,14 +27,14 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "coinche-cle-secrete-production-2026")
 
 
-class BotGrandMaitre(BotChampionV12):
-    nom = "Grand Maître (V12)"
+class BotGrandMaitre(BotChampionV13):
+    nom = "Grand Maître (V13)"
 
 
 
 def obtenir_bots(niveau):
     if niveau == "normal":
-        return [None, BotChampionV12Rapide(), BotChampionV12Rapide(), BotChampionV12Rapide()]
+        return [None, BotChampionV13Rapide(), BotChampionV13Rapide(), BotChampionV13Rapide()]
     return [None, BotGrandMaitre(), BotGrandMaitre(), BotGrandMaitre()]
 
 
@@ -898,7 +898,7 @@ def route_export_donne():
     ]
     noms_niveaux = {
         "normal": "IA Rapide (Réseau V2)",
-        "expert": "Grand Maître (V12)",
+        "expert": "Grand Maître (V13)",
         "coop": "Bot-Coop"
     }
     lignes.append(f"\nNiveau des bots : {noms_niveaux.get(data.get('niveau', 'coop'))}")
@@ -1014,7 +1014,7 @@ def route_rapport():
 
 @app.route("/health")
 def health():
-    return {"status": "ok", "champion": "V12", "version": APP_VERSION}, 200
+    return {"status": "ok", "champion": "V13", "version": APP_VERSION}, 200
 
 
 port = int(os.environ.get("PORT", 5001))
