@@ -708,7 +708,7 @@ def route_restaurer_partie():
     try:
         payload = json.loads(base64.b64decode(snap.encode("ascii")).decode("utf-8"))
         p_rest = _from_json_safe(payload["partie"])
-        if not isinstance(p_rest, dict) or not any(p_rest.get("mains") or []):
+        if not isinstance(p_rest, dict) or (not any(p_rest.get("mains") or []) and not any(p_rest.get("mains_initiales_toutes") or [])):
             return jsonify({"succes": False, "erreur": "mains vides"}), 400
         _, _, data = obtenir_session()
         nouvelle = creer_partie_vierge()
@@ -804,7 +804,7 @@ def get_etat():
 @app.route("/api/step_bot", methods=["POST"])
 def step_bot():
     partie, bots, data = obtenir_session()
-    if partie.get("session_vierge") or not any(partie["mains"]):
+    if partie.get("session_vierge") or (not any(partie["mains"]) and not partie.get("historique")):
         return jsonify({"succes": False, "session_vierge": True})
     if partie["etat"] == "annonces" and partie["tour"] != 0:
         executer_un_coup_bot_enchere(partie, bots, data.get("bareme", "contrat"))
