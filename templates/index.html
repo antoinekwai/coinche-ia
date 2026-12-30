@@ -2016,6 +2016,29 @@
             try {
                 const res = await fetch('/api/etat');
                 etatJeu = await res.json();
+                if (etatJeu.session_vierge) {
+                    const saved = localStorage.getItem('coinche_snapshot_v13');
+                    if (saved) {
+                        const rRest = await fetch('/api/restaurer_partie', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ snapshot: saved })
+                        });
+                        if (rRest.ok) {
+                            const res2 = await fetch('/api/etat');
+                            etatJeu = await res2.json();
+                        }
+                    }
+                    if (etatJeu.session_vierge) {
+                        localStorage.removeItem('coinche_snapshot_v13');
+                        await fetch('/api/nouvelle_donne', { method: 'POST' });
+                        const res3 = await fetch('/api/etat');
+                        etatJeu = await res3.json();
+                    }
+                }
+                if (etatJeu.snapshot) {
+                    try { localStorage.setItem('coinche_snapshot_v13', etatJeu.snapshot); } catch (e) {}
+                }
             } catch (err) {
                 console.error("Erreur actualiser:", err);
                 return;

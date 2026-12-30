@@ -1,3 +1,4 @@
+import base64
 from partie import annonce_valide
 import os
 import copy
@@ -19,7 +20,7 @@ from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain, conseil_carte_live, conseil_enchere_live
 
-APP_VERSION = "13.0"
+APP_VERSION = "13.1"
 FICHIER_V6_RESEAU = str(
     Path(__file__).resolve().with_name(_FICHIER_V6_RESEAU)
 )
@@ -43,6 +44,7 @@ SESSIONS_UTILISATEURS = {}
 
 def creer_partie_vierge():
     return {
+        "session_vierge": True,
         "scores": [0, 0],
         "donneur": 0,
         "etat": "annonces",
@@ -180,6 +182,7 @@ def finaliser_distribution_apres_coupe(partie):
 
 
 def poser_donne(partie, mains):
+    partie["session_vierge"] = False
     """Pose les 4 mains et remet la donne à zéro, au début des enchères."""
     partie["mains"] = [list(mains[i]) for i in range(4)]
     partie["main_initiale_humain"] = list(partie["mains"][0])
@@ -651,6 +654,81 @@ def index():
     return render_template("index.html", version=APP_VERSION)
 
 
+
+
+def _to_json_safe(obj):
+    if isinstance(obj, tuple):
+        return {"__t__": [_to_json_safe(x) for x in obj]}
+    if isinstance(obj, list):
+        return [_to_json_safe(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _to_json_safe(v) for k, v in obj.items()}
+    if obj is None or isinstance(obj, (bool, int, float, str)):
+        return obj
+    raise TypeError(f"Non sérialisable: {type(obj)}")
+
+
+def _from_json_safe(obj):
+    if isinstance(obj, dict):
+        if len(obj) == 1 and "__t__" in obj:
+            return tuple(_from_json_safe(x) for x in obj["__t__"])
+        return {k: _from_json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_from_json_safe(x) for x in obj]
+    return obj
+
+
+def _encoder_snapshot(partie, data):
+    """Sérialise l'état complet (4 mains, historique, enchères, scores, feuille) en base64."""
+    p_clean = {}
+    for k, v in partie.items():
+        if k.startswith("_") or k in ("conseil_cache", "professeur_future"):
+            continue
+        try:
+            p_clean[k] = _to_json_safe(v)
+        except TypeError:
+            continue
+    payload = {
+        "v": APP_VERSION,
+        "niveau": data.get("niveau", "expert"),
+        "bareme": data.get("bareme", "contrat"),
+        "partie": p_clean,
+    }
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return base64.b64encode(raw).decode("ascii")
+
+
+@app.route("/api/restaurer_partie", methods=["POST"])
+def route_restaurer_partie():
+    """Restaure une partie complète depuis le snapshot client après redémarrage serveur."""
+    body = request.get_json(silent=True) or {}
+    snap = body.get("snapshot")
+    if not snap or not isinstance(snap, str) or len(snap) > 200_000:
+        return jsonify({"succes": False, "erreur": "snapshot invalide"}), 400
+    try:
+        payload = json.loads(base64.b64decode(snap.encode("ascii")).decode("utf-8"))
+        p_rest = _from_json_safe(payload["partie"])
+        if not isinstance(p_rest, dict) or not any(p_rest.get("mains") or []):
+            return jsonify({"succes": False, "erreur": "mains vides"}), 400
+        _, _, data = obtenir_session()
+        nouvelle = creer_partie_vierge()
+        nouvelle.update(p_rest)
+        nouvelle["session_vierge"] = False
+        niveau = payload.get("niveau", "expert")
+        if niveau not in ("normal", "expert"):
+            niveau = "expert"
+        bareme = payload.get("bareme", "contrat")
+        if bareme not in ("contrat", "ffb"):
+            bareme = "contrat"
+        data["partie"] = nouvelle
+        data["niveau"] = niveau
+        data["bareme"] = bareme
+        data["bots"] = obtenir_bots(niveau)
+        return jsonify({"succes": True})
+    except Exception as exc:
+        return jsonify({"succes": False, "erreur": str(exc)}), 400
+
+
 @app.route("/api/etat")
 def get_etat():
     partie, bots, data = obtenir_session()
@@ -717,13 +795,17 @@ def get_etat():
         "bilan_match": partie["bilan_match"],
         "feuille_marque": partie.get("feuille_marque", []),
         "bareme": data.get("bareme", "contrat"),
-        "version": APP_VERSION
+        "version": APP_VERSION,
+        "session_vierge": bool(partie.get("session_vierge")),
+        "snapshot": None if partie.get("session_vierge") else _encoder_snapshot(partie, data)
     })
 
 
 @app.route("/api/step_bot", methods=["POST"])
 def step_bot():
     partie, bots, data = obtenir_session()
+    if partie.get("session_vierge") or not any(partie["mains"]):
+        return jsonify({"succes": False, "session_vierge": True})
     if partie["etat"] == "annonces" and partie["tour"] != 0:
         executer_un_coup_bot_enchere(partie, bots, data.get("bareme", "contrat"))
     elif partie["etat"] == "jeu" and partie["tour"] != 0 and len(partie["pli_en_cours"]) < 4:
