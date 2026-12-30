@@ -30,7 +30,7 @@ def section_match_play(doc):
     titre(doc, "2. Le Théorème de Normalité : 90 % du match se joue normalement", 2)
     paragraphe(doc, "L'enseignement majeur de la programmation dynamique est le **Théorème de Normalité** : tant que le match "
                "n'est pas entré dans ses deux dernières donnes décisives, **toute déviation par rapport au bon jeu classique est néfaste**. "
-               "On conserve son niveau d'enchères habituel, sa marge normale et son seuil de coinche 4 strict. "
+               "On conserve son niveau d'enchères habituel, sa marge normale et son seuil de coinche habituel (5 / 4 / 3). "
                "Le jeu ne bascule que dans deux situations limites très précises :")
 
     puces(doc, [

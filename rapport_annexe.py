@@ -57,7 +57,7 @@ def annexe_fiche(doc):
         [
             ["Couleur adverse aux enchères", "Interdiction absolue de prendre ou surenchérir dans la couleur de l'ennemi."],
             ["Enchères disputées (110+)", "Exige ≥ 5 atouts, OU 4 atouts + chicane, OU Belote en main, OU soutien du partenaire. Marge de 20 en FFB, 30 en Sec."],
-            ["Coincher (90 % du match)", "Sur les atouts uniquement : seuil 4 contre 80, 3 contre 100, 2 contre 120 (V=2, 9 troisième=1, atout >2e=1, R ou D=1)."],
+            ["Coincher (90 % du match)", "Seuil 5 contre 80–90, 4 contre 100–110, 3 contre 120+ (V=2, 9 3e+=1, atout >2e=1, R/D=1) ; jamais sans V ni 9 contre 120+ (≤3 atouts). En FFB : +1 As exigé sur cas limites."],
             ["Surcoincher (×3)", "Uniquement sur quasi-certitude de réussite (> 80 %) ; sinon s'abstenir."],
             ["All-In (Fin de match en retard)", "Adversaire ≥ 1 420 FFB (ou ≥ 920 Sec) avec retard ≥ 400 pts : seuil de coinche abaissé à 2–2,5."],
             ["Ligne d'arrivée (Match serré)", "À moins de 80 pts du but : plafonner à 80 même avec jeu de 100 pour supprimer le risque de chute."],

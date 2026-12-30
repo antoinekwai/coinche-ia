@@ -1,6 +1,6 @@
 """
 rapport_ia.py
-Partie II — Dans les coulisses de l'IA (Version 3.4 — BotChampionV12).
+Partie II — Dans les coulisses de l'IA (Version 3.5 — BotChampionV13).
 Conçue pour être 100 % autoporteuse et auditable par un tiers :
   - Chapitre 8  : Architecture complète du champion (enchères, Plis 1–2, Plis 3–8)
   - Chapitre 9  : Méthodologie de validation, genèse historique et certifications
@@ -37,7 +37,7 @@ def banniere_partie(doc, numero_partie, sous_titre):
 
 
 def section_architecture_v12(doc):
-    titre(doc, "8. Architecture complète de notre champion (BotChampionV12)")
+    titre(doc, "8. Architecture complète de notre champion (BotChampionV13)")
     paragraphe(
         doc,
         "La belote coinchée combine trois difficultés majeures pour une intelligence artificielle : "
@@ -45,7 +45,7 @@ def section_architecture_v12(doc):
         "(nécessitant des annonces compréhensibles par un partenaire humain) et une **phase "
         "d'enchères asymétrique** (où la chute coûte bien plus cher qu'une occasion manquée). "
         "Pour répondre à ces contraintes sans créer un « langage codé » illisible, notre champion "
-        "officiel (**BotChampionV12**) associe des réseaux de neurones spécialisés, un ensemble de "
+        "officiel (**BotChampionV13**) associe des réseaux de neurones spécialisés, un ensemble de "
         "réseaux d'évaluation des enchères, un modèle de croyance bayésienne et un solveur exact en "
         "C++17. L'ensemble tourne en production dans **231 Mo de RAM** pour une latence moyenne de "
         "**75 ms par coup**."
@@ -65,10 +65,10 @@ def section_architecture_v12(doc):
              "Ouvertures calmes (Passe à 110) et 1res réponses en silence adverse",
              "Règles humaines lisibles + réponse codifiée au sondage Capot (+10)",
              "< 0,1 ms"],
-            ["Ensemble Enchères V12\n(5 réseaux, LCB)",
+            ["Ensemble Enchères V13\n(5 réseaux, LCB)",
              "Combats, interventions, ≥ 120, 2e/3e tours, coinches et surcoinches",
              "5 réseaux MLP Double-Tête (Sec / FFB) entraînés par bootstrap, perte de Huber sur "
-             "150 000 + 120 000 décisions ; arbitrage par borne inférieure de confiance (1,3 Mo)",
+             "100 000 décisions alignées sur le jeu moderne (solveur C++) ; arbitrage LCB μ − σ (1,3 Mo)",
              "~1 ms"],
             ["Détecteur de Capot C++\n(unifié sur Belief v4)",
              "Détection chirurgicale des Capots sur les ~1–2 % de mains éligibles",
@@ -110,7 +110,7 @@ def section_architecture_v12(doc):
     paragraphe(
         doc,
         "Un réseau entraîné librement de zéro inventerait des conventions opaques impossibles à "
-        "jouer avec un partenaire humain. BotChampionV12 sépare donc strictement **la communication "
+        "jouer avec un partenaire humain. BotChampionV13 sépare donc strictement **la communication "
         "de base** et **la décision compétitive** :"
     )
     puces(doc, [
@@ -120,11 +120,11 @@ def section_architecture_v12(doc):
         "de +10 au 2e tour en silence adverse (sondage Capot), le partenaire répond +10 uniquement "
         "avec une carte maîtresse supplémentaire non encore promise (As d'atout, As-10 extérieur "
         "ou ≥ 3 atouts avec V/9/A).",
-        "**2. Ensemble d'enchères V12 (situations chaudes)** : dès qu'un adversaire nomme une "
+        "**2. Ensemble d'enchères V13 (situations chaudes)** : dès qu'un adversaire nomme une "
         "couleur (intervention, combat, coinche), sur une ouverture ≥ 120, au 2e/3e tour de "
         "l'ouvreur ou sur une surcoinche, le bot évalue chaque action légale (en bannissant "
         "la couleur adverse) à l'aide de **cinq réseaux indépendants** entraînés par bootstrap "
-        "(perte de Huber sur l'avantage centré, 150 000 + 120 000 décisions, données V10 sur-pondérées). "
+        "(perte de Huber sur l'avantage centré, 100 000 décisions alignées sur le jeu de la carte moderne (C++ dès le Pli 4) pour éliminer le biais de coinche hérité de V2). "
         "Chaque action reçoit une moyenne μ et une incertitude σ entre les cinq membres, et le bot "
         "retient l'action qui maximise la **borne inférieure de confiance** μ − 1,0 σ : il ne joue "
         "une enchère audacieuse que si elle reste payante même lorsque les membres de l'ensemble "
@@ -152,7 +152,7 @@ def section_architecture_v12(doc):
     paragraphe(
         doc,
         "Au fil d'une manche, la quantité d'information disponible change radicalement. "
-        "BotChampionV12 adapte donc son mode de raisonnement au numéro du pli :"
+        "BotChampionV13 adapte donc son mode de raisonnement au numéro du pli :"
     )
     paragraphe(
         doc,
@@ -207,10 +207,22 @@ def section_architecture_v12(doc):
         "le forcer à défausser à l'aveugle.",
     ])
 
+    titre(doc, "Déclinaison instantanée : BotChampionV13Rapide (~7 ms/coup)", 2)
+    paragraphe(
+        doc,
+        "Pour le mode **Jeu rapide** du simulateur en ligne, une déclinaison légère "
+        "(**BotChampionV13Rapide**) partage exactement les mêmes modèles en mémoire (**0 Mo de RAM "
+        "supplémentaire**) : mêmes enchères (Ensemble V13 LCB + Match Play Bellman, sans le "
+        "détecteur de Capot C++), mêmes Plis 1–2 (Pli1Pro/Pli2Pro + Garde-Fous), réseau V2 au Pli 3 "
+        "(le plus coûteux en C++), puis Belief v4 (**10 mondes** au lieu de 60) + Solveur Exact C++ "
+        "aux Plis 4 à 8. Elle tourne en **6,5 ms par coup** en moyenne (×13 plus rapide que le mode "
+        "Grand Maître), pour un compromis mesuré en duplicate au chapitre 9."
+    )
+
     titre(doc, "Comment les réseaux sont entraînés : trois paradigmes complémentaires", 2)
     paragraphe(
         doc,
-        "Les réseaux de BotChampionV12 n'apprennent pas tous de la même manière : la source des "
+        "Les réseaux de BotChampionV13 n'apprennent pas tous de la même manière : la source des "
         "cibles et la fonction de perte sont choisies selon la nature du problème (imiter, comparer "
         "des décisions ou deviner une information cachée)."
     )
@@ -223,12 +235,12 @@ def section_architecture_v12(doc):
              "~4 000 donnes (~300 000 exemples) jouées par un moteur Monte-Carlo de référence",
              "MSE sur cibles dures (+1 / −1)"],
             ["**Q-Learning contrefactuel par Avantage Centré**",
-             "Pli1Pro, Pli2Pro, IA Enchères Pro v1 et v2, Ensemble Enchères V12 (5 réseaux)",
+             "Pli1Pro, Pli2Pro, IA Enchères Pro v1 et v2, Ensemble Enchères V13 et V13 (5 réseaux)",
              "120 000 à 250 000 donnes réelles : **toutes les actions légales** sont évaluées une par "
              "une en clonant la donne et en déroulant la fin de partie **à cartes fermées** (y compris "
              "la fin des enchères pour les enchères), puis notées en **Marque Nette pure**",
              "MSE sur l'avantage centré par décision : (pred − moyenne) contre (cible − moyenne) ; "
-             "perte de Huber pour l'Ensemble V12 (5 membres par bootstrap)"],
+             "perte de Huber pour l'Ensemble V12/V13 (5 membres par bootstrap)"],
             ["**Apprentissage supervisé masqué**",
              "Belief v1, v2, v3 et v4",
              "100 000 à 120 000 parties simulées où le simulateur connaît le vrai détenteur de chaque "
@@ -294,9 +306,12 @@ def section_methode_et_genese(doc):
             ["BotChampionV11", "Belief v4 pur (60 mondes, sans re-filtrage), AlphaMu aux Plis 3–6 "
              "(recherche à un pli en information imparfaite), Garde-Fou Capot aux Plis 1–2 "
              "et Match Play Bellman."],
-            ["**BotChampionV12\n(Champion officiel)**", "V11 + Ensemble de 5 Q-Networks pour les enchères, "
+            ["BotChampionV12", "V11 + Ensemble de 5 Q-Networks pour les enchères, "
              "arbitré par borne inférieure de confiance (LCB μ − σ), marge de dérogation de +20 pts "
              "(+140 pts en surcoinche FFB), socle humain conservé en situations calmes."],
+            ["**BotChampionV13\n(Champion officiel)**", "Ré-entraînement complet de l'Ensemble V12 (5 Q-Networks) "
+             "sur 100 000 décisions déroulées par le jeu de la carte moderne (C++ dès le Pli 4, graines "
+             "communes CRN) : élimine le biais de coinche hérité de V2 (−51 à −57 % de coinches)."],
             ["Oracle exact", "Solveur minimax rétrograde à cartes ouvertes (plafond théorique absolu)."],
         ],
         largeurs=[3.8, 12.8],
@@ -365,6 +380,10 @@ def section_methode_et_genese(doc):
             ["**Match Play Bellman — FFB (duplicate)**", "2 000 paires (4 000 matchs)", "+27 paires nettes\n(50,68 % ± 0,54 %)", "74 / 47 / 1 879", "0,0140"],
             ["**V12 vs V11 — Standard (Enchères Ensemble LCB)**", "1 500", "+3,37 ± 2,97 pts\n(coinches −30 %)", "252 / 170 / 1 078", "0,0262"],
             ["**V12 vs V11 — FFB (marge de surcoinche 140)**", "3 000", "+6,54 ± 4,50 pts\n(coinches −22 %)", "590 / 415 / 1 995", "0,0044"],
+            ["V12 Grand Maître vs V12 Rapide — Std", "1 000", "+7,12 ± 3,71 pts\n(85,2 vs 6,5 ms/coup)", "75 / 36 / 889", "0,0002"],
+            ["V12 Grand Maître vs V12 Rapide — FFB", "1 000", "+16,14 ± 8,09 pts\n(coinchés : +43,40)", "248 / 165 / 587", "0,0001"],
+            ["**V13 vs V12 — Standard (Enchères alignées C++)**", "2 000", "+5,16 ± 2,61 pts\n(coinches −51 %)", "387 / 326 / 1 287", "0,0001"],
+            ["**V13 vs V12 — FFB (Enchères alignées C++)**", "4 000 cumulées", "+8,24 ± 3,97 pts\n(coinches −57 %)", "843 / 745 / 2 412", "< 0,0001"],
         ],
         largeurs=[5.5, 1.5, 4.3, 3.0, 2.3],
         taille=8.5,
@@ -381,10 +400,11 @@ def section_methode_et_genese(doc):
     )
     paragraphe(
         doc,
-        "Progression de V10 à V12 : chaque brique majeure ajoutée depuis V10 a été certifiée séparément en "
-        "duplicate. Le champion **V12 bat V11 de +3,37 pts en Standard (p = 0,026)** et de "
-        "**+6,54 pts en FFB (p = 0,004)** ; sur ces deux barèmes, l'intervalle de confiance ne "
-        "contient pas zéro."
+        "Progression de V10 à V13 : chaque brique majeure ajoutée depuis V10 a été certifiée séparément en "
+        "duplicate. Au-delà des gains de V11 au jeu de la carte (+5,51 Std / +13,17 FFB) et de V12 aux "
+        "enchères (+3,37 Std / +6,54 FFB), le champion **V13 bat encore V12 de +5,16 pts en Standard "
+        "(p = 0,0001)** et de **+8,24 pts en FFB (p < 0,0001)** sur 4 000 donnes, tout en divisant les "
+        "coinches par plus de deux."
     )
 
 
@@ -442,7 +462,7 @@ def section_echecs_et_lecons(doc):
 def section_limites_et_simulateur(doc):
     titre(doc, "11. Limites actuelles et simulateur en ligne")
     puces(doc, [
-        "**Adversaires hors-système et psychologie** : Belief v4 et l'Ensemble d'enchères V12 supposent "
+        "**Adversaires hors-système et psychologie** : Belief v4 et l'Ensemble d'enchères V13 supposent "
         "des partenaires et adversaires globalement rationnels ; un bluff extrême ou un sous-marin "
         "volontaire humain peuvent temporairement décaler l'estimation des mains cachées.",
         "**Variantes locales** : le Tout-Atout, le Sans-Atout et les règles locales dérogatoires "
@@ -452,7 +472,7 @@ def section_limites_et_simulateur(doc):
     encadre(
         doc,
         "**Simulateur en ligne gratuit : https://coinche-ia.onrender.com**\n"
-        "Affrontez **Jeu rapide** (réseau V2 instantané) ou **Jeu expert (BotChampionV12)** "
+        "Affrontez **Jeu rapide (BotChampionV13Rapide, ~7 ms/coup)** ou **Jeu expert (BotChampionV13)** "
         "en barème Standard (1 000 pts) ou Officiel FFB (1 500 pts), avec **Mode Professeur** "
         "(analyse des enchères et de chaque pli), conseils de Match Play et revue pli par pli. "
         "Compatible ordinateur et **téléphone en mode paysage** (ajoutable sur l'écran d'accueil "

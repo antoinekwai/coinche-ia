@@ -1,10 +1,10 @@
 """
 rapport.py
-Générateur du rapport Word officiel 'La coinche au banc d'essai' (Version 3.4)
+Générateur du rapport Word officiel 'La coinche au banc d'essai' (Version 3.5)
 Structure étanche :
   - Préambule (règles étudiées & mode d'emploi)
   - PARTIE I  : Guide stratégique du joueur (ordre chronologique d'une donne, zéro jargon IA)
-  - PARTIE II : Dans les coulisses de l'IA (architecture autoporteuse V12, validation, échecs, web)
+  - PARTIE II : Dans les coulisses de l'IA (architecture autoporteuse V13, validation, échecs, web)
   - ANNEXE    : Fiche mémo de table détachable
 """
 import re
@@ -63,9 +63,9 @@ if __name__ == "__main__":
     banniere_partie(
         doc,
         "PARTIE II — DANS LES COULISSES DE L'IA",
-        "Architecture autoporteuse de BotChampionV12, validation scientifique, pistes réfutées et simulateur",
+        "Architecture autoporteuse de BotChampionV13, validation scientifique, pistes réfutées et simulateur",
     )
-    section_architecture_v12(doc)       # 8. Architecture complète de BotChampionV12
+    section_architecture_v12(doc)       # 8. Architecture complète de BotChampionV13
     section_methode_et_genese(doc)      # 9. Méthodologie, genèse et certifications
     section_echecs_et_lecons(doc)       # 10. Pistes explorées et réfutées
     section_limites_et_simulateur(doc)  # 11. Limites actuelles et simulateur en ligne
@@ -78,4 +78,4 @@ if __name__ == "__main__":
 
     _renumeroter_chapitres(doc)
     doc.save("rapport_coinche.docx")
-    print("✅ rapport_coinche.docx créé avec succès (Version 3.4 — BotChampionV12) !")
+    print("✅ rapport_coinche.docx créé avec succès (Version 3.5 — BotChampionV13) !")
