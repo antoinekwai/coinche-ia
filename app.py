@@ -20,7 +20,7 @@ from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain, conseil_carte_live, conseil_enchere_live
 
-APP_VERSION = "13.1"
+APP_VERSION = "13.2"
 FICHIER_V6_RESEAU = str(
     Path(__file__).resolve().with_name(_FICHIER_V6_RESEAU)
 )

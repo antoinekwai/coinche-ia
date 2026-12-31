@@ -540,6 +540,7 @@
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; padding: 15px; }
 
         /* CONSEIL PROFESSEUR EN DIRECT (💡) : bandeau discret en haut à droite, non bloquant (seul ✕ capte le clic) */
+        #btn-conseil-live:disabled { opacity: 0.32; filter: grayscale(1); cursor: default; }
         #conseil-live { position: absolute; top: 44px; right: 12px; z-index: 48; width: max-content; max-width: min(270px, 60%); background: rgba(17,20,24,0.94); border: 1.5px solid #ffd166; border-radius: 10px; padding: 6px 10px; font-size: 12px; color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.6); pointer-events: none; }
         #conseil-live .conseil-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; color: #ffd166; }
         #conseil-live .conseil-close { pointer-events: auto; background: transparent; border: none; color: #adb5bd; font-size: 14px; cursor: pointer; padding: 0 2px; }
@@ -712,23 +713,43 @@
                 border: 0;
             }
             .top-bar-container {
-                flex: 0 0 34px;
-                height: 34px;
-                min-height: 34px;
-                gap: 5px;
+                flex: 0 0 40px;
+                height: 40px;
+                min-height: 40px;
+                gap: 6px;
                 white-space: nowrap;
             }
             .score-bar, .info-bar {
                 min-width: 0;
-                padding: 3px 7px;
-                font-size: 10px;
+                padding: 4px 10px;
+                font-size: 12px;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
-            .score-bar { gap: 4px; }
-            .score-bar button { padding: 2px 5px !important; font-size: 9px !important; }
-            .info-bar { max-width: 42%; }
+            .score-bar { gap: 6px; flex: 0 0 auto; }
+            .score-bar .lbl-mobile-hide { display: none; }
+            .score-bar button {
+                min-height: 30px;
+                min-width: 30px;
+                padding: 4px 9px !important;
+                font-size: 12px !important;
+                margin-left: 0 !important;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .contract-badge {
+                position: static;
+                left: auto;
+                transform: none;
+                flex: 0 1 auto;
+                padding: 4px 12px;
+                font-size: 12px;
+                white-space: nowrap;
+            }
+            .info-bar { max-width: 28%; font-size: 11px; flex: 0 1 auto; }
+            .bubble { font-size: 14px; padding: 4px 12px; }
             #area-north {
                 flex: 0 0 50px;
                 min-height: 0;
@@ -1519,10 +1540,10 @@
 
         <div class="top-bar-container">
             <div class="score-bar">
-                <span>Score : <span id="score-nous">0</span> — <span id="score-eux">0</span></span>
-                <span style="font-size:11px; color:#adb5bd;">(Obj: <span id="score-obj">1000</span>)</span>
+                <span><span class="lbl-mobile-hide">Score : </span><span id="score-nous">0</span> — <span id="score-eux">0</span></span>
+                <span style="font-size:11px; color:#adb5bd;">(<span class="lbl-mobile-hide">Obj: </span><span id="score-obj">1000</span>)</span>
                 <button onclick="ouvrirFeuilleMarque()" style="background:#2b303c; border:1px solid #74c69d; color:#74c69d; padding:2px 8px; font-size:11px; border-radius:10px; cursor:pointer; font-weight:bold; margin-left:4px;">📋 Feuille</button>
-                <button id="btn-conseil-live" onclick="basculerConseilLive()" title="Conseil du Professeur" aria-label="Conseil du Professeur" style="display:none; background:#2b303c; border:1px solid #ffd166; color:#ffd166; padding:2px 8px; font-size:11px; border-radius:10px; cursor:pointer; font-weight:bold; margin-left:4px;">💡</button>
+                <button id="btn-conseil-live" onclick="basculerConseilLive()" title="Conseil du Professeur" aria-label="Conseil du Professeur" disabled style="background:#2b303c; border:1px solid #ffd166; color:#ffd166; padding:2px 8px; font-size:11px; border-radius:10px; cursor:pointer; font-weight:bold; margin-left:4px;">💡</button>
                 <button class="btn-options" onclick="ouvrirOptions()" title="Options" aria-label="Options">⚙️</button>
             </div>
 
@@ -2008,6 +2029,13 @@
             document.body.classList.remove('zoom-open');
         }
 
+        function colorerCouleurs(txt, surFondClair) {
+            if (!txt) return "";
+            const safe = String(txt).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            const col = surFondClair ? "#c1121f" : "#ff6b6b";
+            return safe.replace(/[♥♦]/g, m => `<span style="color:${col};">${m}</span>`);
+        }
+
         async function actualiser() {
             // GEL TOTAL : tant que l'écran d'accueil est présent, pas d'annonces de bots ni de voix !
             const modalW = document.getElementById('modal-welcome');
@@ -2051,7 +2079,7 @@
             document.getElementById('score-nous').innerText = etatJeu.scores[0];
             document.getElementById('score-eux').innerText = etatJeu.scores[1];
             document.getElementById('score-obj').innerText = etatJeu.score_objectif || 1000;
-            document.getElementById('info-message').innerText = etatJeu.message;
+            document.getElementById('info-message').innerHTML = colorerCouleurs(etatJeu.message, false);
 
             // Donneur (D)
             for (let i = 0; i < 4; i++) {
@@ -2079,7 +2107,7 @@
 
                     // 2. Pendant la phase d'annonces : les bulles RESTENT VISIBLES STABLES !
                     if (enPhaseAnnonces && !estBulleJeu) {
-                        b.innerText = texteBulle;
+                        b.innerHTML = colorerCouleurs(texteBulle, true);
                         b.className = "bubble";
                         b.style.display = 'block';
                         b.style.opacity = '1';
@@ -2202,7 +2230,7 @@
 
             // Conseil 💡 : visible seulement quand le joueur Sud parle ou joue ; il se ferme dès que la main change
             const monTourConseil = (etatJeu.tour === 0 && (etatJeu.etat === 'annonces' || etatJeu.etat === 'jeu'));
-            document.getElementById('btn-conseil-live').style.display = monTourConseil ? 'inline-block' : 'none';
+            document.getElementById('btn-conseil-live').disabled = !monTourConseil;
             if (!monTourConseil) fermerConseilLive();
 
             // Reconcile cards by identity so legal-move changes preserve DOM nodes.
