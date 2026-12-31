@@ -2036,6 +2036,40 @@
             return safe.replace(/[♥♦]/g, m => `<span style="color:${col};">${m}</span>`);
         }
 
+        let v13FetchCle = "";
+        async function chargerComparatifV13Donne() {
+            if (!etatJeu || etatJeu.etat !== 'debrief') return;
+            if (etatJeu.v13_donne && etatJeu.v13_donne.phrase) return;
+            const nbDonnes = (etatJeu.bilan_v13_match && etatJeu.bilan_v13_match.total_donnes) || 0;
+            const cle = `${nbDonnes}_${etatJeu.scores[0]}_${etatJeu.scores[1]}`;
+            if (v13FetchCle === cle) return;
+            v13FetchCle = cle;
+            try {
+                const r = await fetch('/api/v13_a_ma_place', { method: 'POST' });
+                if (!r.ok) return;
+                const d = await r.json();
+                if (d.succes && d.v13_donne) {
+                    etatJeu.v13_donne = d.v13_donne;
+                    etatJeu.bilan_v13_match = d.bilan_v13_match;
+                    const el = document.getElementById('v13-comparatif-donne');
+                    if (el) el.innerHTML = '🎓 ' + colorerCouleurs(d.v13_donne.phrase, false);
+                    const elM = document.getElementById('v13-comparatif-match');
+                    if (elM && d.bilan_v13_match) elM.innerHTML = rendreBlocV13Match(d.bilan_v13_match);
+                }
+            } catch (e) {}
+        }
+
+        function rendreBlocV13Match(bv) {
+            if (!bv || !bv.nb) return '<span style="color:#adb5bd;">Calcul Duplicate en cours…</span>';
+            const ec = bv.ecart_net;
+            const signe = ec > 0 ? '+' : '';
+            const col = ec >= 0 ? '#74c69d' : '#ff9b85';
+            return `
+                <div class="score-row"><span>Le Professeur avec vos cartes (${bv.nb}/${bv.total_donnes} d.) :</span> <b>${bv.v13_nous} — ${bv.v13_eux}</b></div>
+                <div class="score-row"><span>Votre écart vs le Professeur :</span> <b style="color:${col};">${signe}${ec} pts</b></div>
+            `;
+        }
+
         async function actualiser() {
             // GEL TOTAL : tant que l'écran d'accueil est présent, pas d'annonces de bots ni de voix !
             const modalW = document.getElementById('modal-welcome');
@@ -2362,17 +2396,28 @@
             if (etatJeu.etat === 'debrief') {
                 const b = etatJeu.bilan_donne;
                 if (b) {
+                    const belNous = (etatJeu.belote_equipe === 0) ? 20 : 0;
+                    const belEux = (etatJeu.belote_equipe === 1) ? 20 : 0;
+                    const ptsTotNous = (b.pts_nous || 0) + belNous;
+                    const ptsTotEux = (b.pts_eux || 0) + belEux;
+                    const v13Texte = (etatJeu.v13_donne && etatJeu.v13_donne.phrase)
+                        ? colorerCouleurs(etatJeu.v13_donne.phrase, false)
+                        : '<span style="color:#adb5bd;">Simulation du Professeur à votre place…</span>';
                     const bilanHtml = `
                         <div class="score-row"><span>Contrat :</span> <b>${b.contrat_nom} (${b.preneur})</b></div>
-                        <div class="score-row"><span>Points faits :</span> <b>Vous ${b.pts_nous} — ${b.pts_eux} Eux</b></div>
+                        <div class="score-row"><span>Points faits :</span> <b>Vous ${ptsTotNous} — ${ptsTotEux} Eux</b></div>
                         <div class="score-row"><span>Plis faits :</span> <span>Vous ${b.plis_nous} — ${b.plis_eux} Eux</span></div>
                         <div class="score-row"><span>Belote :</span> <span>${b.belote}</span></div>
                         <div class="score-row total">
                             <span>Marque :</span> 
                             <span>${b.reussi ? '✅ RÉUSSI' : '❌ CHUTÉ'} (+${b.marque_nous} / +${b.marque_eux})</span>
                         </div>
+                        <div id="v13-comparatif-donne" style="margin-top:6px; padding-top:6px; border-top:1px dashed #334; font-size:11px; color:#ffd166; line-height:1.35;">
+                            🎓 ${v13Texte}
+                        </div>
                     `;
                     document.getElementById('box-score-summary').innerHTML = bilanHtml;
+                    chargerComparatifV13Donne();
 
                     // POP-UP AUTOMATIQUE
                     if (!modalDonneAffichee) {
@@ -2517,6 +2562,9 @@
                         <div style="font-size:11px; color:#adb5bd; margin-bottom:4px; font-weight:bold;">🍀 BAROMÈTRE DE CHANCE :</div>
                         <div class="score-row"><span>Jeux reçus (Distribution) :</span> <b>${bm.chance_distrib} (${bm.avis_chance})</b></div>
                         <div class="score-row"><span>Coups du sort défavorables :</span> <b>${bm.bad_beats} donne(s)</b></div>
+                        <hr style="border:0; border-top:1px solid #333; margin:6px 0;">
+                        <div style="font-size:11px; color:#ffd166; margin-bottom:4px; font-weight:bold;">🎓 DUPLICATE — SI LE PROFESSEUR AVAIT JOUÉ VOS CARTES :</div>
+                        <div id="v13-comparatif-match">${rendreBlocV13Match(etatJeu.bilan_v13_match)}</div>
                     `;
                 }
 
@@ -2801,7 +2849,7 @@
             if (!item.est_force && item.options) {
                 html += `
                     <table class="options-table">
-                        <tr><th>Carte</th><th>Contrat</th><th>Total</th><th>Verdict</th></tr>
+                        <tr><th>Carte</th><th>${(!item.options.length || !String(item.options[0].proba).includes('%')) ? 'Écart' : ((etatJeu.contrat && etatJeu.contrat.joueur % 2 === 0) ? 'Réussite' : 'Chute')}</th><th>Total</th><th>Verdict</th></tr>
                         ${item.options.map(opt => `
                             <tr style="${opt.top ? 'color:#74c69d; font-weight:bold;' : ''}">
                                 <td>${opt.carte}</td>

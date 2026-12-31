@@ -20,7 +20,7 @@ from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain, conseil_carte_live, conseil_enchere_live
 
-APP_VERSION = "13.2"
+APP_VERSION = "13.3"
 FICHIER_V6_RESEAU = str(
     Path(__file__).resolve().with_name(_FICHIER_V6_RESEAU)
 )
@@ -727,6 +727,150 @@ def route_restaurer_partie():
         return jsonify({"succes": True})
     except Exception as exc:
         return jsonify({"succes": False, "erreur": str(exc)}), 400
+
+
+
+
+def _simuler_v13_a_ma_place(mains_init, donneur, scores_avant, bareme):
+    """Rejoue exactement la même donne avec 4 BotChampionV13 (Sud = V13 à la place de l'humain)."""
+    from moteur import equipe_belote, points as pts_carte
+    from partie import phase_annonces
+
+    regles = dict(REGLES_STANDARD, mode_score=bareme)
+    bots = [BotChampionV13(), BotChampionV13(), BotChampionV13(), BotChampionV13()]
+    for b in bots:
+        b.encheres = []
+        b.historique = []
+        b.belote_declaree = None
+        b.scores_match = tuple(scores_avant)
+
+    contrat = phase_annonces([list(m) for m in mains_init], donneur, bots, regles, afficher=False)
+    if contrat is None:
+        return {
+            "contrat_nom": "Passe générale",
+            "preneur_nous": None,
+            "reussi": None,
+            "marque_nous": 0,
+            "marque_eux": 0,
+            "phrase": "À votre place, le Professeur aurait abouti à une passe générale (0 / 0).",
+        }
+
+    encheres = list(bots[(donneur + 1) % 4].encheres)
+    atout = contrat["atout"]
+    belote = equipe_belote(mains_init, atout)
+    mains = [list(m) for m in mains_init]
+    hist = []
+    pts = [0, 0]
+    plis = [0, 0]
+    meneur = (donneur + 1) % 4
+
+    for _ in range(8):
+        pli = []
+        for off in range(4):
+            j = (meneur + off) % 4
+            leg = cartes_jouables(mains[j], pli, atout, j, regles)
+            if len(leg) == 1:
+                c = leg[0]
+            else:
+                b = bots[j]
+                b.historique = list(hist)
+                b.encheres = list(encheres)
+                b.belote_declaree = None
+                c = b.jouer_carte(mains[j], leg, pli, contrat, j, regles)
+            mains[j].remove(c)
+            pli.append((j, c))
+            hist.append((j, c))
+        w, _ = gagnant_pli(pli, atout)
+        pts[w % 2] += sum(pts_carte(c, atout) for _, c in pli)
+        plis[w % 2] += 1
+        meneur = w
+
+    der_eq = meneur % 2
+    pts[der_eq] += regles.get("dix_de_der", 10)
+    marque, reussi = decompte(contrat, list(pts), plis, belote, regles, der_equipe=der_eq)
+
+    est_capot = bool(contrat.get("capot")) or contrat["valeur"] >= 250
+    c_nom = f"CAPOT {atout}" if est_capot else f"{contrat['valeur']} {atout}"
+    if contrat.get("coinche", 0) == 1:
+        c_nom += " coinché"
+    elif contrat.get("coinche", 0) == 2:
+        c_nom += " surcoinché"
+
+    preneur_nous = (contrat["joueur"] % 2 == 0)
+    if preneur_nous:
+        qui = "le Professeur" if contrat["joueur"] == 0 else "votre camp"
+        verbe = "réussi" if reussi else "chuté"
+        phrase = f"À votre place, {qui} aurait pris {c_nom} et {verbe} le contrat (+{marque[0]} / +{marque[1]})."
+    else:
+        if reussi:
+            phrase = f"À votre place, le Professeur aurait laissé {c_nom} aux adversaires sans pouvoir faire chuter (+{marque[0]} / +{marque[1]})."
+        else:
+            phrase = f"À votre place, le Professeur aurait défendu contre {c_nom} et fait chuter (+{marque[0]} / +{marque[1]})."
+
+    return {
+        "contrat_nom": c_nom,
+        "preneur_nous": preneur_nous,
+        "reussi": bool(reussi),
+        "marque_nous": int(marque[0]),
+        "marque_eux": int(marque[1]),
+        "phrase": phrase,
+    }
+
+
+def _calculer_bilan_v13_match(partie):
+    feuille = partie.get("feuille_marque") or []
+    v_n = v_e = h_n = h_e = nb = 0
+    for row in feuille:
+        v13 = row.get("v13")
+        if isinstance(v13, dict):
+            nb += 1
+            v_n += int(v13.get("marque_nous", 0))
+            v_e += int(v13.get("marque_eux", 0))
+            h_n += int(row.get("marque_nous", 0))
+            h_e += int(row.get("marque_eux", 0))
+    return {
+        "nb": nb,
+        "total_donnes": len(feuille),
+        "v13_nous": v_n,
+        "v13_eux": v_e,
+        "hum_nous": h_n,
+        "hum_eux": h_e,
+        "ecart_net": (h_n - h_e) - (v_n - v_e),
+    }
+
+
+@app.route("/api/v13_a_ma_place", methods=["POST"])
+def route_v13_a_ma_place():
+    """Simule en tâche asynchrone ce que BotChampionV13 aurait obtenu sur la donne terminée."""
+    partie, _, data = obtenir_session()
+    feuille = partie.get("feuille_marque") or []
+    if partie.get("etat") != "debrief" or not feuille:
+        return jsonify({"succes": False, "erreur": "Aucune donne terminée"}), 400
+    derniere = feuille[-1]
+    if isinstance(derniere.get("v13"), dict):
+        return jsonify({
+            "succes": True,
+            "v13_donne": derniere["v13"],
+            "bilan_v13_match": _calculer_bilan_v13_match(partie),
+        })
+    mains_init = partie.get("mains_initiales_toutes")
+    if not mains_init or not any(mains_init):
+        return jsonify({"succes": False, "erreur": "Mains initiales absentes"}), 400
+    bilan = partie.get("bilan_donne") or {}
+    scores_avant = (
+        max(0, int(partie["scores"][0]) - int(bilan.get("marque_nous", 0))),
+        max(0, int(partie["scores"][1]) - int(bilan.get("marque_eux", 0))),
+    )
+    bareme = data.get("bareme", "contrat")
+    res = _simuler_v13_a_ma_place(mains_init, partie["donneur"], scores_avant, bareme)
+    derniere["v13"] = res
+    derniere.setdefault("marque_nous", int(bilan.get("marque_nous", 0)))
+    derniere.setdefault("marque_eux", int(bilan.get("marque_eux", 0)))
+    return jsonify({
+        "succes": True,
+        "v13_donne": res,
+        "bilan_v13_match": _calculer_bilan_v13_match(partie),
+    })
 
 
 @app.route("/api/etat")
