@@ -1,3 +1,4 @@
+import threading
 import base64
 from partie import annonce_valide
 import os
@@ -509,7 +510,22 @@ def cloturer_donne(partie, session_data):
         "total_nous": partie["scores"][0],
         "total_eux": partie["scores"][1],
         "etoile_capot": etoile_capot  # 0 si Nous, 1 si Eux, None sinon
-    })   
+    })
+    _row_courante = partie["feuille_marque"][-1]
+    _row_courante["marque_nous"] = int(marque[0])
+    _row_courante["marque_eux"] = int(marque[1])
+    _scores_avant_donne = (
+        max(0, int(partie["scores"][0]) - int(marque[0])),
+        max(0, int(partie["scores"][1]) - int(marque[1])),
+    )
+    if partie.get("mains_initiales_toutes") and any(partie["mains_initiales_toutes"]):
+        _lancer_v13_en_fond(
+            _row_courante,
+            partie["mains_initiales_toutes"],
+            partie["donneur"],
+            _scores_avant_donne,
+            bareme,
+        )   
 
     partie["etat"] = "debrief"
     dernier = partie["info_pli_termine"]["gagnant"] if partie.get("info_pli_termine") else 0
@@ -817,6 +833,26 @@ def _simuler_v13_a_ma_place(mains_init, donneur, scores_avant, bareme):
     }
 
 
+
+def _lancer_v13_en_fond(row, mains_init, donneur, scores_avant, bareme):
+    """Simule la donne en arrière-plan et écrit directement dans `row` (survit au clic 'Donne suivante')."""
+    if isinstance(row.get("v13"), dict) or row.get("_v13_en_cours"):
+        return
+    row["_v13_en_cours"] = True
+    mains_copie = [list(m) for m in mains_init]
+    scores_copie = tuple(scores_avant)
+
+    def _run():
+        try:
+            row["v13"] = _simuler_v13_a_ma_place(mains_copie, donneur, scores_copie, bareme)
+        except Exception:
+            pass
+        finally:
+            row.pop("_v13_en_cours", None)
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
 def _calculer_bilan_v13_match(partie):
     feuille = partie.get("feuille_marque") or []
     v_n = v_e = h_n = h_e = nb = 0
@@ -847,6 +883,9 @@ def route_v13_a_ma_place():
     if partie.get("etat") != "debrief" or not feuille:
         return jsonify({"succes": False, "erreur": "Aucune donne terminée"}), 400
     derniere = feuille[-1]
+    t_wait = time.time()
+    while derniere.get("_v13_en_cours") and (time.time() - t_wait) < 5.0:
+        time.sleep(0.05)
     if isinstance(derniere.get("v13"), dict):
         return jsonify({
             "succes": True,
