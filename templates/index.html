@@ -540,6 +540,7 @@
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; padding: 15px; }
 
         /* CONSEIL PROFESSEUR EN DIRECT (💡) : bandeau discret en haut à droite, non bloquant (seul ✕ capte le clic) */
+        #btn-coinche.confirmer { background: #ff2a3c !important; box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.85) !important; }
         #btn-conseil-live:disabled { opacity: 0.32; filter: grayscale(1); cursor: default; }
         #conseil-live { position: absolute; top: 44px; right: 12px; z-index: 48; width: max-content; max-width: min(270px, 60%); background: rgba(17,20,24,0.94); border: 1.5px solid #ffd166; border-radius: 10px; padding: 6px 10px; font-size: 12px; color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.6); pointer-events: none; }
         #conseil-live .conseil-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; color: #ffd166; }
@@ -1437,9 +1438,19 @@
                 </div>
             </div>
 
-            <button onclick="validerAccueilEtLancer()" style="width:100%; padding:14px; font-size:16px; background:#ffd166; color:#111; font-weight:bold; border:none; border-radius:8px; cursor:pointer;">
-                ▶ Commencer la partie
-            </button>
+            <div id="welcome-btn-seul">
+                <button onclick="validerAccueilEtLancer(false)" style="width:100%; padding:14px; font-size:16px; background:#ffd166; color:#111; font-weight:bold; border:none; border-radius:8px; cursor:pointer;">
+                    ▶ Commencer la partie
+                </button>
+            </div>
+            <div id="welcome-btn-duo" style="display:none; gap:10px;">
+                <button onclick="validerAccueilEtLancer(true)" style="flex:1; padding:13px 10px; font-size:15px; background:#ffd166; color:#111; font-weight:bold; border:none; border-radius:8px; cursor:pointer;">
+                    ▶ Continuer
+                </button>
+                <button onclick="validerAccueilEtLancer(false)" style="flex:1; padding:13px 10px; font-size:15px; background:#2a313b; color:#fff; font-weight:bold; border:1px solid #adb5bd; border-radius:8px; cursor:pointer;">
+                    🔄 Nouvelle partie
+                </button>
+            </div>
             <div style="margin-top:10px; font-size:10px; color:#6c757d;">Version {{ version }} — BotChampionV13</div>
 
         </div>
@@ -2366,6 +2377,14 @@
 
                     // Paliers légaux : min..160 puis Capot ; remis au minimum quand le contrat change
                     const minVal = contratExiste ? (etatJeu.contrat.valeur + 10) : 80;
+                    const tourCle = `${etatJeu.donneur}_${(etatJeu.encheres || []).length}_${minVal}`;
+                    if (bidTourCle !== tourCle) {
+                        bidTourCle = tourCle;
+                        if (etatJeu.derniere_couleur_camp) {
+                            bidCouleur = etatJeu.derniere_couleur_camp;
+                        }
+                        resetConfirmCoinche();
+                    }
                     if (bidMinCourant !== minVal) {
                         bidMinCourant = minVal;
                         bidPaliers = [];
@@ -2377,6 +2396,8 @@
                 }
             } else {
                 bidControls.style.display = 'none';
+                bidTourCle = "";
+                resetConfirmCoinche();
             }
 
 
@@ -2926,6 +2947,7 @@
         }
 
         async function actionEnchere(choix) {
+            resetConfirmCoinche();
             getAudioContext();
             fermerConseilLive();
             await fetch('/api/action_enchere', {
@@ -2941,6 +2963,7 @@
         let bidPaliers = [];
         let bidIdx = 0;
         let bidMinCourant = null;
+        let bidTourCle = "";
 
         function majPaveEnchere() {
             document.querySelectorAll('#zone-encheres .bid-suit').forEach(b => {
@@ -2956,6 +2979,7 @@
         }
 
         function choisirCouleurEnchere(coul) {
+            resetConfirmCoinche();
             bidCouleur = coul;
             majPaveEnchere();
         }
@@ -3197,15 +3221,34 @@
             }
         }
 
+        let timerConfirmCoinche = null;
+        function resetConfirmCoinche() {
+            if (timerConfirmCoinche) {
+                clearTimeout(timerConfirmCoinche);
+                timerConfirmCoinche = null;
+            }
+            const btn = document.getElementById('btn-coinche');
+            if (btn && btn.dataset.confirmer === '1') {
+                btn.dataset.confirmer = '0';
+                btn.classList.remove('confirmer');
+                if (btn.dataset.origLabel) btn.innerText = btn.dataset.origLabel;
+            }
+        }
+
         function actionCoincheOuSurcoinche() {
             const btn = document.getElementById('btn-coinche');
-            if (btn.innerText.includes("SURCOINCHE")) {
-                playCoincheImpactSound(true);
-                actionEnchere('surcoinche');
-            } else {
-                playCoincheImpactSound(false);
-                actionEnchere('coinche');
+            if (btn.dataset.confirmer !== '1') {
+                btn.dataset.origLabel = btn.innerText;
+                btn.dataset.confirmer = '1';
+                btn.classList.add('confirmer');
+                btn.innerText = btn.dataset.origLabel.includes("SURCOINCHE") ? "Surcoincher ?" : "Confirmer ?";
+                timerConfirmCoinche = setTimeout(resetConfirmCoinche, 3000);
+                return;
             }
+            const estSurc = (btn.dataset.origLabel || "").includes("SURCOINCHE");
+            resetConfirmCoinche();
+            playCoincheImpactSound(estSurc);
+            actionEnchere(estSurc ? 'surcoinche' : 'coinche');
         }
 
 
@@ -3329,7 +3372,19 @@
         async function rejouerMatch() {
             await relancerMatch();
         }
-        async function validerAccueilEtLancer() {
+        function majBoutonsAccueil() {
+            let aPartie = false;
+            try { aPartie = !!localStorage.getItem('coinche_snapshot_v13'); } catch (e) {}
+            const seul = document.getElementById('welcome-btn-seul');
+            const duo = document.getElementById('welcome-btn-duo');
+            if (seul && duo) {
+                seul.style.display = aPartie ? 'none' : 'block';
+                duo.style.display = aPartie ? 'flex' : 'none';
+            }
+        }
+        window.addEventListener('DOMContentLoaded', majBoutonsAccueil);
+
+        async function validerAccueilEtLancer(continuer = false) {
             document.body.classList.add('game-active');
             getAudioContext();
             const niveau = document.querySelector('input[name="radio-level"]:checked').value;
@@ -3339,6 +3394,14 @@
             bareme = baremeChoisi;
             ecrirePref('niveauIA', niveauIA);
             ecrirePref('bareme', bareme);
+
+            if (continuer) {
+                document.getElementById('modal-welcome').style.display = 'none';
+                await actualiser();
+                return;
+            }
+
+            try { localStorage.removeItem('coinche_snapshot_v13'); } catch (e) {}
 
             await fetch('/api/changer_niveau_ia', {
                 method: 'POST',
@@ -3352,8 +3415,9 @@
                 body: JSON.stringify({ bareme: baremeChoisi })
             });
 
+            await fetch('/api/nouvelle_partie', { method: 'POST' });
             document.getElementById('modal-welcome').style.display = 'none';
-            nouvelleDonne();
+            await actualiser();
         }
 
         async function exporterDonne() {

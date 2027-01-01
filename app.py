@@ -21,7 +21,7 @@ from ia_modele_v2 import JoueurIA_V2
 from bot_coop import BotCoop
 from professeur_v2 import evaluer_decision_carte, analyser_encheres_humain, conseil_carte_live, conseil_enchere_live
 
-APP_VERSION = "13.3"
+APP_VERSION = "13.4"
 FICHIER_V6_RESEAU = str(
     Path(__file__).resolve().with_name(_FICHIER_V6_RESEAU)
 )
@@ -979,6 +979,7 @@ def get_etat():
         "feuille_marque": partie.get("feuille_marque", []),
         "bareme": data.get("bareme", "contrat"),
         "version": APP_VERSION,
+        "derniere_couleur_camp": next((d[1] for j, d in reversed(partie.get("encheres") or []) if j % 2 == 0 and isinstance(d, tuple)), None),
         "session_vierge": bool(partie.get("session_vierge")),
         "snapshot": None if partie.get("session_vierge") else _encoder_snapshot(partie, data)
     })
