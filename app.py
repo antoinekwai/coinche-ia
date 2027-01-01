@@ -737,7 +737,7 @@ def _simuler_v13_a_ma_place(mains_init, donneur, scores_avant, bareme):
     from partie import phase_annonces
 
     regles = dict(REGLES_STANDARD, mode_score=bareme)
-    bots = [BotChampionV13(), BotChampionV13(), BotChampionV13(), BotChampionV13()]
+    bots = [BotChampionV13Rapide(), BotChampionV13Rapide(), BotChampionV13Rapide(), BotChampionV13Rapide()]
     for b in bots:
         b.encheres = []
         b.historique = []
